@@ -77,6 +77,12 @@ on a PC VR headset (OpenXR). Current state (milestone 2):
     look, its screens showing its armour, guns, the ground under it, who's
     before its guns, chat and its heading as you go (see AN AT-ST'S
     COCKPIT)
+  * A swoop or a tauntaun you ride from its seat: you sit on it and steer
+    with your hands - a swoop's bars, a trigger to go and one to brake; a
+    tauntaun's reins, flicked to go and pulled to slow - your head only
+    looking round; and fight from it, swinging your saber as you will or
+    firing your gun with your other hand (see A SWOOP'S SEAT, A
+    TAUNTAUN'S SADDLE)
   * A keyboard in the headset for typing in menus, chat and the console
     (the wheel opens the console in a game - hold Y)
   * A dedicated server to run your own servers with all of the above, on
@@ -751,6 +757,95 @@ built into the game, so it's there on any server running this build:
     an AT-ST from behind as the game has it, as everyone not in VR does.
     And the cockpit's only in your own view: everyone else sees an AT-ST
     as ever, whoever drives it.
+
+A SWOOP'S SEAT: get on a swoop (Use, as ever) and you sit on it, where its
+rider sits, instead of watching from behind:
+  * Your view's from your rider's eyes as the game's riding pose has them -
+    measured on your own character as it sits there, so a swoop from a mod
+    and a character of any size sit you right too (until it's measured, a
+    moment after you sit down, your view glides there from a guess). Your
+    body sits there as the game sits its rider - its riding pose, facing
+    the swoop's way, its arms on your hands - and your view is just ahead
+    of its eyes, as far as your body stands behind them on foot
+    (cg_vrBodyBack, up to 12). It moves with your head, as on foot, so its
+    head never gets in your view, and in your view it sits still: no
+    leaning into turns or hunching for a boost (everyone else sees the
+    game's riding animation). The swoop's under you. Your view turns as the
+    swoop turns, and else only as your head does - the way you faced as
+    you got on is its front (Recenter: the way you face now). It doesn't
+    tip as the swoop banks into a turn or tilts over the ground, and its
+    bobbing, bumps and landings reach your view only as a gentle, smoothed
+    rise and fall. With Play Seated, your real chair is the seat. (No body
+    - cg_vrBody 0, or a gun aimed with your head - you aren't drawn in your
+    view, and your hands are gloves.)
+  * Its bars are where a bike's would be: a little ahead of your rider's
+    eyes and well below them, one grip each side - about where your hands
+    go sitting up. (If your character's riding pose holds bars in front of
+    it, one hand each side, they're where its hands are instead; the
+    game's own doesn't - its hands are together at the middle.) Reach for
+    them with an empty hand and squeeze your grip to take hold (a buzz) -
+    it holds on till you open your hand well, not as your squeeze eases -
+    then turn them like a bike's: your right hand forward and your left
+    back turns left. With one hand on them, push its grip forward or pull
+    it back. The log's "ride:" lines say where they are and why.
+    Turned all the way (about 25 degrees) it turns as sharply as the game
+    turns a swoop at all at that speed; standing, it doesn't turn, as in
+    the game.
+  * The right trigger goes, the left one brakes and then backs you up
+    (both: it brakes) - while that hand holds no weapon: a hand holding
+    one, its trigger is the weapon's (below), and the moving stick does its
+    part instead (pushed: go; pulled back: brake). A boosts - with your
+    saber off or no weapon out, as the game has it. Holding neither grip,
+    the sticks ride it: the moving stick goes and brakes, the turning
+    stick steers (no snap turning on it).
+  * Fight from the seat: one hand on the bars, the other holding your
+    saber or your gun. A hand holding one doesn't hold the bars (holding
+    them as it takes one, it lets go); with holsters, a hand off the bars
+    takes your saber from your hip as on foot. Its trigger is the
+    weapon's: a gun fires where your hand points it, as on foot, wherever
+    the swoop's heading; it lights your saber and puts it out, as on
+    foot, and you swing it as you will. It cuts as on foot, by how fast
+    your hand swings it - not by how fast the swoop goes. The game's own
+    mounted swings and side shots aren't yours: your sideways move is the
+    bars' turn. Players on this build see your body as it is; players of
+    the normal game, on servers running this build, see your saber arm
+    where it is too, your body sat in the game's riding pose (with a gun,
+    the game's riding animation).
+  * You feel it: a hum in the hands on the bars that rises with its speed,
+    a jolt as it lands, a kick as it boosts.
+  * To get off, squeeze either grip away from the bars and hold it a
+    moment, as in the AT-ST (not a grip holding your saber).
+  * Only on servers running this build ("vrRide 1" in the server info:
+    g_vrRide 0 turns it off - README-SERVER.txt). Anywhere else you ride
+    it from behind and it turns toward where you look, as ever. cg_vrSeat
+    0: the same, by your choice. On a monitor, and for everyone watching
+    you, a swoop's ridden as ever.
+
+A TAUNTAUN'S SADDLE: get on a tauntaun and you sit in its saddle the same
+way - your view from your rider's eyes, level, its stride reaching you only
+as a smoothed rise and fall, never its sway:
+  * Its reins are held where a swoop's bars are (the game's riding pose
+    holds them in one hand): reach for them with an empty hand and squeeze
+    your grip to take hold (a buzz; it holds on till you open your hand
+    well). They're drawn as two straps from your hands to its head.
+  * Pull one rein toward you to turn that way - the further, the sharper,
+    as sharply as the game turns a tauntaun at all at that speed. Standing,
+    it turns slowly on the spot, stepping round. Holding the reins in one
+    hand (the other free), move that hand left or right instead.
+  * Flick the reins - a quick snap of your hands down - to walk on; flick
+    again to run. Pull both toward your chest for a step slower each time
+    (running, walking, stopped), and hold them there once it's stopped to
+    back up - let them back to stop. A tick in your hands says each one
+    took. A is its sprint, then its rest, as the game has it.
+  * Holding neither rein, the sticks ride it: the moving stick part way
+    walks it, all the way runs, back backs it up; the turning stick
+    steers. The moving stick pushed rides it even holding them.
+  * Fight from the saddle as from a swoop's seat: the reins in one hand
+    (move it left or right to turn), your saber or your gun in the other,
+    its trigger the weapon's - everyone sees it the same way.
+  * You feel its footfalls in your hands, harder at a run; and a jolt as it
+    lands from a drop. To get off, squeeze a grip away from the reins and
+    hold it a moment (not a grip holding your saber).
 
 SHOTS FROM YOUR GUN'S BARREL: on servers running this build (and games you
 host with it) your shots leave your gun at its muzzle - where its flash is
@@ -2045,6 +2140,9 @@ MOVEMENT, VR VIEW AND VR FORCE, above.)
   cg_vrAimDot 1          the floating crosshair (cg_vrAimDotSize to resize)
   cg_vrCockpit 1         0 = drive an AT-ST from behind it, as the game has
                          it, not from its cockpit (AN AT-ST'S COCKPIT)
+  cg_vrSeat 1            0 = ride a swoop or a tauntaun from behind it, as
+                         the game has it, not from its seat (A SWOOP'S
+                         SEAT, A TAUNTAUN'S SADDLE)
   cg_vrGunX/Y/Z 0        nudge the gun in your hand (forward/left/up units)
   cg_vrWorldGun 1        0 = hold the old first-person gun models instead
   vr_gunPitch 0          tilt the gun (and its aim) in your hand, + = up
@@ -2137,8 +2235,9 @@ regular OpenJK; logs in the logs folder here (LOGS, above).
 
 Camera: guns, the lightsaber and force powers are first person. The game
 itself switches to a third-person camera (behind your character) with fists
-out, in saber locks, while knocked down, in vehicles, on emplaced guns,
-while watching another player and when dead.
+out, in saber locks, while knocked down, in vehicles (but an AT-ST's cockpit
+and a swoop's seat), on emplaced guns, while watching another player and
+when dead.
 Head tracking still works there: you look around from the third-person
 camera. "cg_thirdPerson 1" gives third person all the time.
 
@@ -2148,8 +2247,18 @@ KNOWN LIMITATIONS
   * The AT-ST's cockpit: its hatch doesn't open, and your hands in it are
     plain gloves. Its ground screen is drawn from what the AT-ST does, not
     a real camera; its legs show one armour between them, as the game has
-    it. Only the AT-ST has one; you drive other vehicles from behind, as
-    ever.
+    it. Only the AT-ST has one.
+  * A swoop's seat: its bars are where a rider's hands would be, not taken
+    from the swoop's model, so they may sit a little off the bars it draws
+    - and those don't turn (the model doesn't turn them); the trigger goes
+    or doesn't (no half throttle). A tauntaun's reins are plain straps; a
+    flick is told from how fast your hands snap down, so a slow one
+    doesn't count (the log's "ride:" lines say how fast each one was).
+    Other vehicles you ride from behind, as ever. From a seat, players of
+    the normal game see your arm only with your saber in your hand, the
+    body sat as the game sits a rider holding one out (its other arm only
+    roughly toward the bars or reins), turned as the swoop or tauntaun
+    faces.
   * Shots start at your gun's muzzle only on servers running this build
     (and games hosted with it); elsewhere they start at your eye (they go
     exactly where the aim dot shows either way). Round a corner, the
@@ -2337,7 +2446,24 @@ no client. Source files:
                                cl_vr.cpp VR_SetCockpit, VR_SetCockpitScreens)
   codemp/game/g_vrwalker.c     ...the server's side: whose yoke drives it
                                (the rules both go by: game/bg_vrwalker.h;
-                               WalkerNPC.c turns it, g_weapon.c aims it)
+                               WalkerNPC.c turns it, g_weapon.c aims it) -
+                               and whose bars steer a swoop
+  codemp/cgame/cg_vrride.c     a swoop's or a tauntaun's seat, the rider's
+                               side: the riding pose measured, the view from
+                               it, the bars, the reins, the triggers, a
+                               weapon in one hand, the footfalls (the
+                               engine's: the cockpit's, cl_vr.cpp
+                               VR_SetCockpit - and on a seat, aiming with
+                               your hand, your saber lit by the game's
+                               switch; the rules both go by:
+                               game/bg_vrride.h - SpeederNPC.c and
+                               AnimalNPC.c turn it, bg_pmove.c keeps your
+                               view from tipping it and the game's mounted
+                               swings from taking a side from the bars,
+                               g_weapon.c fires a rider's gun where it
+                               points; your body sat there: cg_vrbody.c;
+                               your saber arm for the other builds:
+                               game/g_vrarms.c)
   codemp/rd-vanilla/tr_vratst.cpp  ...its models, pictures and shaders,
                                built in (the models made by
                                vr/atst/make_cockpit.py from the study's

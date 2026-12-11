@@ -1094,8 +1094,9 @@ void CG_AddViewWeapon( playerState_t *ps ) {
 		return;
 	}
 
-	if ( CG_VR_InCockpit() ) {
-		return;	// OpenJK VR: in an AT-ST's cockpit - its guns are yours (cg_vrwalker.c)
+	if ( CG_VR_InCockpit() || ( CG_VR_InSeat() && !CG_VR_RideBody() ) ) {
+		return;	// OpenJK VR: in an AT-ST's cockpit - its guns are yours (cg_vrwalker.c); on a seat, your body not drawn there: your hands
+				// ride it (cg_vrride.c)
 	}
 
 	// OpenJK VR: a first-person saber is in your body's hand (cg_vrbody.c). With

@@ -27,6 +27,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "qcommon/q_shared.h"
 #include "bg_public.h"
 #include "bg_local.h"
+#include "bg_vrride.h"
 #include "ghoul2/G2.h"
 
 #ifdef _GAME
@@ -503,6 +504,7 @@ static void PM_SetVehicleAngles( vec3_t normal )
 	vec3_t	vAngles;
 	float vehicleBankingSpeed;
 	float pitchBias;
+	float viewPitch;
 	int i;
 
 	if ( !pEnt || pEnt->s.NPC_class != CLASS_VEHICLE )
@@ -535,12 +537,16 @@ static void PM_SetVehicleAngles( vec3_t normal )
 		pitchBias = 90.0f*pVeh->m_pVehicleInfo->centerOfGravity[0];//if centerOfGravity is all the way back (-1.0f), vehicle pitches up 90 degrees when in air
 	}
 
+	// OpenJK VR: a VR rider's view doesn't tip it, their hands steering it -
+	// it's as though they looked where it points (bg_vrride.h)
+	viewPitch = BG_VRRideSteers( pVeh->m_pVehicleInfo, &pm->cmd ) ? pVeh->m_vOrientation[PITCH] : pm->ps->viewangles[PITCH];
+
 	VectorClear( vAngles );
 	if ( pm->waterlevel > 0 )
 	{//in water
 		//view pitch has some influence when in water
 		//FIXME: take center of gravity into account?
-		vAngles[PITCH] += (pm->ps->viewangles[PITCH]-vAngles[PITCH])*0.75f + (pitchBias*0.5);
+		vAngles[PITCH] += (viewPitch-vAngles[PITCH])*0.75f + (pitchBias*0.5);
 	}
 	else if ( normal )
 	{//have a valid surface below me
@@ -549,13 +555,13 @@ static void PM_SetVehicleAngles( vec3_t normal )
 		{//on water
 			//view pitch has some influence when on a fluid surface
 			//FIXME: take center of gravity into account
-			vAngles[PITCH] += (pm->ps->viewangles[PITCH]-vAngles[PITCH])*0.5f + (pitchBias*0.5f);
+			vAngles[PITCH] += (viewPitch-vAngles[PITCH])*0.5f + (pitchBias*0.5f);
 		}
 	}
 	else
 	{//in air, let pitch match view...?
 		//FIXME: take center of gravity into account
-		vAngles[PITCH] = pm->ps->viewangles[PITCH]*0.5f + pitchBias;
+		vAngles[PITCH] = viewPitch*0.5f + pitchBias;
 		//don't bank so fast when in the air
 		vehicleBankingSpeed *= (0.125f*pml.frametime);
 	}
@@ -6856,6 +6862,8 @@ void PM_VehicleWeaponAnimate(void)
 	bgEntity_t *veh = pm_entVeh;
 	Vehicle_t *pVeh;
 	int iFlags = 0, Anim = -1;
+	// OpenJK VR: a VR rider's sideways move is their bars' or reins' turn (bg_vrride.h) - not a side to swing or shoot at
+	const int side = ( pm->cmd.buttons & BUTTON_VR_YOKE ) ? 0 : pm->cmd.rightmove;
 
 	if (!veh ||
 		!veh->m_pVehicle ||
@@ -6910,11 +6918,11 @@ backAgain:
 				}
 
 				// Start the attack.
-				if ( pm->cmd.rightmove > 0 )	//right side attack
+				if ( side > 0 )	//right side attack
 				{
 					Anim = BOTH_VS_ATR_S;
 				}
-				else if ( pm->cmd.rightmove < 0 )	//left-side attack
+				else if ( side < 0 )	//left-side attack
 				{
 					Anim = BOTH_VS_ATL_S;
 				}
@@ -6942,11 +6950,11 @@ backAgain:
 				// Override the shoot anim.
 				if ( pm->ps->torsoAnim == BOTH_ATTACK3 )
 				{
-					if ( pm->cmd.rightmove > 0 )			//right side attack
+					if ( side > 0 )			//right side attack
 					{
 						Anim = BOTH_VS_ATR_G;
 					}
-					else if ( pm->cmd.rightmove < 0 )	//left side
+					else if ( side < 0 )	//left side
 					{
 						Anim = BOTH_VS_ATL_G;
 					}

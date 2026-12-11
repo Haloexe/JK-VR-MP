@@ -19,7 +19,7 @@ General Public License version 2, like the rest of OpenJK.
 
 #pragma once
 
-#define VR_ENGINE_TAG			"openjkvr-28"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
+#define VR_ENGINE_TAG			"openjkvr-29"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
 												// -5: ext.VR_SetUserPose, ext.VR_Haptic,
 												// -6: ext.VR_SetGrabZones, vrClientState_t.grabbing,
 												// -7: vrUserPose_t.avatar, ext.VR_SetAvatar (game),
@@ -83,6 +83,8 @@ General Public License version 2, like the rest of OpenJK.
 												//     VR_CLIMB_*)
 												// -28: VR_GRAB_CATCH (climbing: a hand catches
 												//     hold squeezed already as it gets there)
+												// -29: vrCockpit_t.seat, gait (a swoop's or a
+												//     tauntaun's seat: cg_vrride.c)
 
 // ext.VR_SetCockpit( cockpit ): you sit in a cockpit (an AT-ST's, driving it:
 // cg_vrwalker.c) - said every frame; NULL, or unsaid a moment, you don't.
@@ -96,13 +98,23 @@ General Public License version 2, like the rest of OpenJK.
 //   grip, away from the yoke (not its key, nor the Force's), gets you out
 //   held a moment (VR_COCKPIT_USE_MS): one press of Use, no more till it's
 //   let go.
+// A seat (a swoop's, a tauntaun's: cg_vrride.c) is one too, but for its
+// triggers: none presses anything but the one in the hand holding your
+// weapon (ext.VR_SetWeaponHand) - the rest are the cgame's (the bars' go and
+// brake); and whether your commands walk is the seat's to say (its gait).
 typedef struct vrCockpit_s {
 	float		yaw;		// which way it faces in the world (degrees)
 	float		move;		// -1..1: walking (+) or backing up (-), as far as it's pushed
 	float		turn;		// -1..1: turning left (+) or right (-), as far as it's twisted
 	float		lookPitch;	// how far up and down your view's angles go (degrees: as far as the game lets its driver
 							// look - beyond, it holds them there, and they'd spin round as it does; 0: as far as ever)
+	qboolean	seat;		// a seat, not a cockpit (-29)
+	int			gait;		// whether your commands walk (BUTTON_WALKING): VR_GAIT_* (-29)
 } vrCockpit_t;
+
+#define VR_GAIT_KEYS			0	// as the keys have it (a cockpit: an AT-ST walks with the walk key)
+#define VR_GAIT_WALK			1	// walking (a tauntaun at a walk)
+#define VR_GAIT_RUN				2	// not walking, whatever the keys say
 
 #define VR_COCKPIT_USE_MS		700		// a grip held this long, in a cockpit, before Use's pressed (no getting out by a slip of it)
 

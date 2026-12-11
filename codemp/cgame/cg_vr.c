@@ -15,6 +15,7 @@ General Public License version 2, like the rest of OpenJK.
 #include "cg_local.h"
 #include "game/bg_vrgun.h"
 #include "game/bg_vrwalker.h"
+#include "game/bg_vrride.h"
 
 // Whether the engine is the OpenJK VR engine this cgame was built for: only
 // then do the VR members of trap->ext exist at all.
@@ -173,6 +174,7 @@ void CG_VR_ParseServerinfo( const char *info ) {
 	cgs.vrGunBarrel = (qboolean)( atoi( Info_ValueForKey( info, "vrGunBarrel" ) ) == VR_BARREL_RULE );
 	cgs.vrWallGrip = Com_Clampi( 0, 2, atoi( Info_ValueForKey( info, "vrWallGrip" ) ) );	// (hanging on to walls, 2: climbing - cg_vrwall.c)
 	cgs.vrWalker = (qboolean)( atoi( Info_ValueForKey( info, "vrWalker" ) ) == VR_WALKER_RULE );	// (an AT-ST from its cockpit, by these rules: cg_vrwalker.c)
+	cgs.vrRide = (qboolean)( atoi( Info_ValueForKey( info, "vrRide" ) ) == VR_RIDE_RULE );	// (a swoop from its seat: cg_vrride.c)
 	cgs.vrRealBlades = (qboolean)( atoi( Info_ValueForKey( info, "vrSaber" ) ) > 0 );	// (a hilt's trigger: cg_vrbody.c)
 }
 

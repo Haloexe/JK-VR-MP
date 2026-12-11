@@ -1679,6 +1679,9 @@ static int CG_CalcViewValues( void ) {
 		if ( CG_VR_WalkerView() )
 		{//OpenJK VR: in an AT-ST's cockpit - from its eyes, its way (cg_vrwalker.c)
 		}
+		else if ( CG_VR_RideView() )
+		{//OpenJK VR: on a swoop's seat - from your rider's eyes, its way (cg_vrride.c)
+		}
 		else if ( cg.predictedPlayerState.m_iVehicleNum //in a vehicle
 			&& BG_UnrestrainedPitchRoll( &cg.predictedPlayerState, cg_entities[cg.predictedPlayerState.m_iVehicleNum].m_pVehicle ) )//can roll/pitch without restriction
 		{//use the vehicle's viewangles to render view!
@@ -2727,8 +2730,8 @@ static void CG_DrawActiveFrameEye( int serverTime, stereoFrame_t stereoView, qbo
 		cg.renderingThirdPerson = 0;
 	}
 
-	if ( CG_VR_WalkerWanted() )
-	{ //OpenJK VR: driving an AT-ST from its cockpit - your view's from in it (cg_vrwalker.c)
+	if ( CG_VR_WalkerWanted() || CG_VR_RideWanted() )
+	{ //OpenJK VR: driving an AT-ST from its cockpit, riding a swoop from its seat - your view's from there (cg_vrwalker.c, cg_vrride.c)
 		cg.renderingThirdPerson = 0;
 	}
 

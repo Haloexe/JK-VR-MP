@@ -410,11 +410,13 @@ GOOD TO KNOW
   where they really hold it, a fist round it, and their arms reaching it -
   the other hand on the hilt when it holds it - the body above the legs
   held in one of the game's own poses, facing the way the player does
-  (standing still, the legs stand straight). Knocked down, rolling,
-  flipping, in a saber lock or with the saber away, they see the game's
-  own animations. Players on this build see VR players as they really
-  move either way. g_vrArmsForAll 0 (or the Server page's "Non-VR players
-  see"): the game's saber stance for them, as before.
+  (standing still, the legs stand straight); riding a swoop or a tauntaun
+  from its seat, sat as the game sits its rider holding a saber out,
+  facing the way it does. Knocked down, rolling, flipping, in a saber lock
+  or with the saber away, they see the game's own animations. Players on
+  this build see VR players as they really move either way.
+  g_vrArmsForAll 0 (or the Server page's "Non-VR players see"): the game's
+  saber stance for them, as before.
 * A VR player's heavy blade (red, or any other held with both hands) shoves
   whoever it cuts, and a blow swung half as fast again as its full-damage
   speed (red's: 11.3 m/s at the default speeds; with both hands on red, a
@@ -493,6 +495,30 @@ GOOD TO KNOW
   has them: the yoke's taken only from games of this build ("vrw 1" in
   their userinfo), which send it from VR alone, never from a key.
   g_vrWalker 0: AT-STs driven as the game has them, by everyone.
+* VR players ride swoops and tauntauns from the seat: their hands on its bars turn it -
+  as far as they turn the bars, never toward where they look: turned all
+  the way, as sharply as the game turns it at all at that speed (not at
+  all standing, as in the game) - and their view doesn't tip it in the
+  air. Speeding up, braking, boosting and getting off are the game's own.
+  Only from its rider, playing this build in VR ("vrRide 1" in the server
+  info; bots never, nor passengers). Players not in VR - in any build -
+  and players of builds before it always ride as the game has it: the
+  bars are taken only from games saying they go by these rules ("vrr 1"
+  in their userinfo), which send them from VR alone. It's the bit the
+  AT-ST's yoke goes by, so the rule's in g_vrwalker.c, and both sides
+  turn it the same way (SpeederNPC.c, bg_vrride.h): it's predicted.
+  Tauntauns go by the same rules, by their reins: one pulled toward the
+  rider turns it, and standing it turns slowly on the spot, stepping round
+  (AnimalNPC.c); its walk and run are the game's own (the walk key's
+  speed). g_vrRide 0: swoops and tauntauns ridden as the game has them, by
+  everyone.
+* VR riders fight from the seat, one hand on the bars or reins: their saber
+  swung as they swing it, cutting as on foot - how fast their hand moves
+  it, not the vehicle, so riding past doesn't make a cut harder - and a gun
+  of theirs firing where their hand points it, not to the side the bars'
+  turn would pick (g_weapon.c); the game's mounted swings and shots take
+  no side from it either (bg_pmove.c). Only riders the bars are taken
+  from (above): everyone else rides and fights as the game has it.
 * VR players drop their sabers: holding the grip (Saber Grip: Hold), a VR
   player who lets go of their saber anywhere but at their side drops it -
   switched off, falling from their hand as it was going (no faster than

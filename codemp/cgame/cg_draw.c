@@ -4999,8 +4999,9 @@ static void CG_DrawCrosshair( vec3_t worldPoint, int chEntValid ) {
 		return;
 	}
 
-	if ( CG_VR_HandAim() || CG_VR_InCockpit() )
-	{ // OpenJK VR: the gun is aimed with the hand - or an AT-ST's guns from its cockpit; a 3D dot replaces this
+	if ( CG_VR_HandAim() || CG_VR_InCockpit() || CG_VR_InSeat() )
+	{ // OpenJK VR: the gun is aimed with the hand - or an AT-ST's guns from its cockpit; a 3D dot replaces this (and on a swoop's seat: nothing
+	  // to aim - cg_vrride.c)
 		return;
 	}
 

@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #endif
 #include "bg_public.h"
 #include "bg_vehicles.h"
+#include "bg_vrride.h"
 
 #ifdef _GAME //we only want a few of these functions for BG
 
@@ -271,7 +272,12 @@ static void ProcessOrientCommands( Vehicle_t *pVeh )
 
 	parentPS = parent->playerState;
 
-	if (rider)
+	if ( rider && BG_VRRideSteers( pVeh->m_pVehicleInfo, &pVeh->m_ucmd ) )
+	{//OpenJK VR: a VR rider's reins turn it - on the spot too, slowly - their view only looks (bg_vrride.h)
+		pVeh->m_vOrientation[YAW] = AngleNormalize180( pVeh->m_vOrientation[YAW] +
+			BG_VRRideYawStep( pVeh->m_pVehicleInfo, parentPS ? parentPS->speed : 0.0f, BG_VRRideTurn( &pVeh->m_ucmd ), pVeh->m_fTimeModifier ) );
+	}
+	else if (rider)
 	{
 		float angDif;
 		riderPS = rider->playerState;
@@ -474,6 +480,10 @@ static void AnimateVehicle( Vehicle_t *pVeh )
 			iBlend	= 300;
  			iFlags	= SETANIM_FLAG_OVERRIDE | SETANIM_FLAG_HOLDLESS;
 			Anim	= (Walking)?(BOTH_VT_WALK_FWD  ):((Running)?(BOTH_VT_RUN_FWD  ):(BOTH_VT_IDLE1));
+			if ( Anim == BOTH_VT_IDLE1 && pVeh->m_ucmd.rightmove && BG_VRRideSteers( pVeh->m_pVehicleInfo, &pVeh->m_ucmd ) )
+			{//OpenJK VR: turned on the spot by a VR rider's reins (bg_vrride.h): stepping round
+				Anim = BOTH_VT_WALK_FWD;
+			}
 		}
 	}
 	Vehicle_SetAnim( parent, SETANIM_LEGS, Anim, iFlags, iBlend );

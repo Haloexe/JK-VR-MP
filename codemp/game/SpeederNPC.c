@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "bg_public.h"
 #include "bg_vehicles.h"
+#include "bg_vrride.h"
 
 extern float DotToSpot( vec3_t spot, vec3_t from, vec3_t fromAngles );
 #ifdef _GAME //SP or gameside MP
@@ -318,7 +319,15 @@ void ProcessOrientCommands( Vehicle_t *pVeh )
 		{
 			angDif = -maxDif;
 		}
-		pVeh->m_vOrientation[YAW] = AngleNormalize180(pVeh->m_vOrientation[YAW] - angDif*(pVeh->m_fTimeModifier*0.2f));
+		if ( BG_VRRideSteers( pVeh->m_pVehicleInfo, &pVeh->m_ucmd ) )
+		{//OpenJK VR: a VR rider's bars turn it, their view only looks (bg_vrride.h)
+			pVeh->m_vOrientation[YAW] = AngleNormalize180( pVeh->m_vOrientation[YAW] +
+				BG_VRRideYawStep( pVeh->m_pVehicleInfo, parentPS->speed, BG_VRRideTurn( &pVeh->m_ucmd ), pVeh->m_fTimeModifier ) );
+		}
+		else
+		{
+			pVeh->m_vOrientation[YAW] = AngleNormalize180(pVeh->m_vOrientation[YAW] - angDif*(pVeh->m_fTimeModifier*0.2f));
+		}
 
 		if (parentPS->electrifyTime > pm->cmd.serverTime)
 		{ //do some crazy stuff

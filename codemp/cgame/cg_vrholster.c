@@ -1710,7 +1710,7 @@ void CG_VRH_HandsFrame( const vrClientState_t *vr ) {
 			}
 		}
 		if ( alive && grabbing && !vrh.grabWas[h] && vrh.at[h] >= 0 && ( vrh.zones & ( 1 << h ) ) &&
-			!( CG_VR_TwoHandZones() & ( 1 << h ) ) ) {
+			!( CG_VR_TwoHandZones() & ( 1 << h ) ) && !( CG_VR_RideBusyHands() & ( 1 << h ) ) ) {	// (on a seat, a hand riding: cg_vrride.c)
 			if ( vrh.swapTime ) {
 				vrh.later[h] = vrh.at[h] + 1;	// (done the moment they have)
 				CG_VR_BlockGrab( h );
@@ -1739,10 +1739,15 @@ static qboolean CG_VRH_Live( void ) {
 	return (qboolean)( vrh.on && CG_VRH_On() );
 }
 
-// The hands whose squeeze the engine is to take as a grab: a holster's; and
-// holding the grip, a hand with a saber in it (its squeeze holds it).
+// The hands whose squeeze the engine is to take as a grab: a holster's (not
+// a hand riding something from its seat, holding its bars or reins or at
+// them - cg_vrride.c); and holding the grip, a hand with a saber in it (its
+// squeeze holds it).
 int CG_VRH_Zones( void ) {
-	return CG_VRH_Live() ? ( vrh.zones | vrh.holdZones ) : 0;
+	if ( !CG_VRH_Live() ) {
+		return 0;
+	}
+	return ( vrh.zones & ~CG_VR_RideBusyHands() ) | vrh.holdZones;
 }
 
 // The hand whose trigger attacks (ext.VR_SetWeaponHand): with holsters, -1
@@ -1805,8 +1810,8 @@ void CG_VRH_SayButtons( void ) {
 		vrh.dropTime[0] = vrh.dropTime[1] = 0;
 	}
 	if ( CG_VR_Engine() && trap->ext.VR_SetCmdButtons ) {
-		trap->ext.VR_SetCmdButtons( CG_VRH_CmdButtons() | CG_VR_WallButtons() | CG_VR_WalkerButtons() );	// (and a hand on a wall:
-																											// cg_vrwall.c; an AT-ST's yoke: cg_vrwalker.c)
+		trap->ext.VR_SetCmdButtons( CG_VRH_CmdButtons() | CG_VR_WallButtons() | CG_VR_WalkerButtons() | CG_VR_RideButtons() );
+			// (and a hand on a wall: cg_vrwall.c; an AT-ST's yoke: cg_vrwalker.c; a swoop's bars: cg_vrride.c)
 		if ( trap->ext.VR_SetClimb ) {
 			trap->ext.VR_SetClimb( CG_VR_WallClimb() );	// (climbing: how fast your hands move you - cg_vrwall.c)
 		}

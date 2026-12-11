@@ -1210,6 +1210,7 @@ static void CG_RegisterGraphics( void ) {
 	}
 
 	CG_VR_WalkerRegister();	// OpenJK VR: an AT-ST's cockpit, the renderer's own models (cg_vrwalker.c)
+	CG_VR_RideRegister();	// OpenJK VR: a swoop's seat, the gloves (cg_vrride.c)
 
 	cg.loadLCARSStage = 4;
 
@@ -2571,6 +2572,7 @@ Ghoul2 Insert End
 	CG_VRH_Init();	// OpenJK VR: holsters (cg_vrholster.c)
 	CG_VR_WallInit();	// OpenJK VR: hanging on to walls (cg_vrwall.c)
 	CG_VR_WalkerInit();	// OpenJK VR: an AT-ST's cockpit (cg_vrwalker.c)
+	CG_VR_RideInit();	// OpenJK VR: a swoop's seat (cg_vrride.c)
 	CG_VR_SaberDropInit();	// OpenJK VR: your saber let go of (cg_vrsaberdrop.c)
 	CG_VR_Init();	// OpenJK VR: your game's word on shots from your gun's barrel (cg_vr.c)
 

@@ -2308,6 +2308,8 @@ void CG_PlayerAnimEventDo( centity_t *cent, animevent_t *animEvent )
 		return;
 	}
 
+	CG_VR_RideAnimEvent( cent, animEvent );	// OpenJK VR: the tauntaun you ride: its footfalls in your hands (cg_vrride.c)
+
 	switch ( animEvent->eventType )
 	{
 	case AEV_SOUNDCHAN:
@@ -9203,8 +9205,9 @@ void CG_Player( centity_t *cent ) {
 		}
 	}
 
-	if ( CG_VR_WalkerHides( cent ) ) {
-		renderfx = RF_THIRD_PERSON;	// OpenJK VR: the AT-ST you drive from its cockpit - you're in it (cg_vrwalker.c): only in mirrors
+	if ( CG_VR_WalkerHides( cent ) || CG_VR_RideHides( cent ) ) {
+		renderfx = RF_THIRD_PERSON;	// OpenJK VR: the AT-ST you drive from its cockpit - you're in it (cg_vrwalker.c) - and you on a swoop's seat
+									// (cg_vrride.c): only in mirrors
 	}
 
 	// Update the player's client entity information regarding weapons.

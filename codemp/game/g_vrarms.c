@@ -33,6 +33,13 @@ each VR player holding their saber this works out, every frame:
   theirs; the left upper arm (lhumerus) swings that arm to their left hand,
   or the hilt where it reaches it (their second saber: as near its way as it
   turns).
+- riding a swoop or a tauntaun from its seat (bg_vrride.h: their game's VR
+  body sits there, cg_vrride.c), sat on it - its riding animation's legs, not
+  getting on or off: their legs ride as ever, the torso held sat with a
+  saber out (a swoop's BOTH_VS_IDLE_SR, a tauntaun's BOTH_VT_IDLE_S: its
+  other hand on the bars or the reins), facing the vehicle's way as those
+  games turn its rider (cg_players.c: their own body's yaw they don't take);
+  the same four bones on that.
 
 The engine sends this only to the games that can't draw the avatar - in
 their copies of the player's entity, never into the entity itself
@@ -53,6 +60,7 @@ General Public License version 2, like the rest of OpenJK.
 
 #include "g_local.h"
 #include "ghoul2/G2.h"
+#include "bg_vrride.h"	// (a VR rider's seat: BG_VRRideSeat)
 
 extern qboolean BG_InDeathAnim( int anim );
 extern qboolean BG_FlippingAnim( int anim );
@@ -756,10 +764,106 @@ Working it out
 --------------------------------------------------------------------------------
 */
 
+// Whether a rider's legs sit on what they ride (a swoop's riding animations,
+// a tauntaun's): not getting on or off it, thrown off it, dying.
+static qboolean VRA_SeatedAnim( int anim ) {
+	switch ( anim ) {
+	case BOTH_VS_LOOKLEFT:
+	case BOTH_VS_LOOKRIGHT:
+	case BOTH_VS_TURBO:
+	case BOTH_VS_REV:
+	case BOTH_VS_AIR:
+	case BOTH_VS_AIR_G:
+	case BOTH_VS_AIR_SL:
+	case BOTH_VS_AIR_SR:
+	case BOTH_VS_LAND:
+	case BOTH_VS_LAND_G:
+	case BOTH_VS_LAND_SL:
+	case BOTH_VS_LAND_SR:
+	case BOTH_VS_IDLE:
+	case BOTH_VS_IDLE_G:
+	case BOTH_VS_IDLE_SL:
+	case BOTH_VS_IDLE_SR:
+	case BOTH_VS_LEANL:
+	case BOTH_VS_LEANL_G:
+	case BOTH_VS_LEANL_SL:
+	case BOTH_VS_LEANL_SR:
+	case BOTH_VS_LEANR:
+	case BOTH_VS_LEANR_G:
+	case BOTH_VS_LEANR_SL:
+	case BOTH_VS_LEANR_SR:
+	case BOTH_VS_ATL_S:
+	case BOTH_VS_ATR_S:
+	case BOTH_VS_ATR_TO_L_S:
+	case BOTH_VS_ATL_TO_R_S:
+	case BOTH_VS_ATR_G:
+	case BOTH_VS_ATL_G:
+	case BOTH_VS_ATF_G:
+	case BOTH_VS_PAIN1:
+	case BOTH_VT_WALK_FWD:
+	case BOTH_VT_WALK_REV:
+	case BOTH_VT_WALK_FWD_L:
+	case BOTH_VT_WALK_FWD_R:
+	case BOTH_VT_RUN_FWD:
+	case BOTH_VT_RUN_REV:
+	case BOTH_VT_RUN_FWD_L:
+	case BOTH_VT_RUN_FWD_R:
+	case BOTH_VT_SLIDEF:
+	case BOTH_VT_AIR:
+	case BOTH_VT_PAIN1:
+	case BOTH_VT_LAND:
+	case BOTH_VT_TURBO:
+	case BOTH_VT_IDLE_SL:
+	case BOTH_VT_IDLE_SR:
+	case BOTH_VT_IDLE:
+	case BOTH_VT_IDLE1:
+	case BOTH_VT_IDLE_S:
+	case BOTH_VT_IDLE_G:
+	case BOTH_VT_IDLE_T:
+	case BOTH_VT_ATL_S:
+	case BOTH_VT_ATR_S:
+	case BOTH_VT_ATR_TO_L_S:
+	case BOTH_VT_ATL_TO_R_S:
+	case BOTH_VT_ATR_G:
+	case BOTH_VT_ATL_G:
+	case BOTH_VT_ATF_G:
+		return qtrue;
+	default:
+		return qfalse;
+	}
+}
+
+// The swoop or the tauntaun a VR player rides from its seat (bg_vrride.h:
+// its rider - their game's VR body sits there, cg_vrride.c), sat on it (a
+// riding animation's legs): NULL if none.
+static gentity_t *VRA_Seat( gentity_t *ent ) {
+	const int v = ent->client->ps.m_iVehicleNum;
+	gentity_t *veh;
+
+	if ( v <= 0 || v >= ENTITYNUM_WORLD || ent->s.m_iVehicleNum != v ) {
+		return NULL;
+	}
+	veh = &g_entities[v];
+	if ( !veh->inuse || !veh->client || !veh->m_pVehicle || veh->m_pVehicle->m_pPilot != (bgEntity_t *)ent ||
+		!BG_VRRideSeat( veh->m_pVehicle->m_pVehicleInfo ) || !VRA_SeatedAnim( ent->s.legsAnim ) ) {
+		return NULL;
+	}
+	return veh;
+}
+
+// The torso pose held for a VR rider's arms: sat with a saber out, its other
+// hand on the bars or the reins - a tauntaun's rider's or a swoop's (-1: their
+// model hasn't it).
+static int VRA_RiderPose( gentity_t *ent, const gentity_t *veh ) {
+	const int anim = ( veh->m_pVehicle->m_pVehicleInfo->type == VH_ANIMAL ) ? BOTH_VT_IDLE_S : BOTH_VS_IDLE_SR;
+
+	return bgAllAnims[ent->localAnimIndex].anims[anim].numFrames ? anim : -1;
+}
+
 // Whether a VR player's arms are worked out for the other builds now: their
 // avatar's saber hand on their first saber, their legs upright (standing,
-// walking, running, jumping, crouching) and nothing of the game's own on
-// their body.
+// walking, running, jumping, crouching) - or sat on what they ride from its
+// seat (VRA_Seat) - and nothing of the game's own on their body.
 static qboolean VRA_Wanted( gentity_t *ent, const vrAvatar_t *av, int *saberHand ) {
 	const gclient_t *cl = ent->client;
 	const entityState_t *es = &ent->s;
@@ -779,13 +883,18 @@ static qboolean VRA_Wanted( gentity_t *ent, const vrAvatar_t *av, int *saberHand
 	if ( !anims || !anims[VRA_POSE].numFrames || legs < 0 || legs >= MAX_ANIMATIONS || torso < 0 || torso >= MAX_ANIMATIONS ) {
 		return qfalse;
 	}
-	if ( cl->ps.m_iVehicleNum || es->m_iVehicleNum || cl->ps.weapon == WP_EMPLACED_GUN || es->heldByClient ||
-		( cl->ps.eFlags2 & EF2_HELD_BY_MONSTER ) || es->forceFrame || cl->ps.saberLockFrame || es->brokenLimbs ||
-		( es->eFlags & ( EF_DEAD | EF_RAG ) ) || G_VRPosed( ent ) ) {
+	if ( cl->ps.weapon == WP_EMPLACED_GUN || es->heldByClient || ( cl->ps.eFlags2 & EF2_HELD_BY_MONSTER ) || es->forceFrame ||
+		cl->ps.saberLockFrame || es->brokenLimbs || ( es->eFlags & ( EF_DEAD | EF_RAG ) ) || G_VRPosed( ent ) ) {
 		return qfalse;
 	}
 	if ( es->iModelScale && ( es->iModelScale < 50 || es->iModelScale > 200 ) ) {
 		return qfalse;
+	}
+	if ( cl->ps.m_iVehicleNum || es->m_iVehicleNum ) {
+		// riding: only from a swoop's or a tauntaun's seat, sat on it, held sat
+		// with a saber out
+		const gentity_t *veh = VRA_Seat( ent );
+		return (qboolean)( veh && VRA_RiderPose( ent, veh ) >= 0 );
 	}
 	// (their legs upright: never a roll, a flip, a special jump or attack, a
 	// knockdown or getting up, a lock or a death - the game plays those on the
@@ -1281,24 +1390,32 @@ void G_VRArmsFrame( void ) {
 		}
 		if ( want ) {
 			entityState_t es = ent->s;
+			const gentity_t *veh = VRA_Seat( ent );	// (riding from its seat; NULL on foot)
 			if ( !va->active ) {
 				va->torsoFlipHeld = ent->s.torsoFlip;
 				va->pose = 0;
 				va->poseSince = level.time;
 				va->haveShoulderL = qfalse;
 			}
-			if ( G_VRSaberStandingAnim( ent, es.legsAnim ) && bgAllAnims[ent->localAnimIndex].anims[BOTH_STAND5].numFrames ) {
-				es.legsAnim = BOTH_STAND5;	// (standing straight, as their VR body is drawn: not in a saber stance)
-				es.legsFlip = qfalse;
-			}
-			{
+			if ( veh ) {
+				// sat on it: their legs as they ride, the torso held sat with a
+				// saber out, facing its way - as those games turn its rider
+				// (cg_players.c: the vehicle's yaw, not the rider's; no pitch)
+				es.torsoAnim = VRA_RiderPose( ent, veh );
+				es.apos.trBase[PITCH] = 0.0f;
+				es.apos.trBase[YAW] = AngleMod( veh->s.apos.trBase[YAW] );
+			} else {
 				vec3_t entOrigin;
+				if ( G_VRSaberStandingAnim( ent, es.legsAnim ) && bgAllAnims[ent->localAnimIndex].anims[BOTH_STAND5].numFrames ) {
+					es.legsAnim = BOTH_STAND5;	// (standing straight, as their VR body is drawn: not in a saber stance)
+					es.legsFlip = qfalse;
+				}
 				BG_EvaluateTrajectory( &ent->s.pos, level.time, entOrigin );
 				es.torsoAnim = vraPoses[VRA_Pose( va, ent, &av, saberHand, entOrigin, av.bodyYaw )].anim;
+				es.apos.trBase[PITCH] = AngleNormalize180( ent->s.apos.trBase[PITCH] );
+				es.apos.trBase[YAW] = AngleMod( av.bodyYaw );
 			}
 			es.torsoFlip = va->torsoFlipHeld;
-			es.apos.trBase[PITCH] = AngleNormalize180( ent->s.apos.trBase[PITCH] );
-			es.apos.trBase[YAW] = AngleMod( av.bodyYaw );
 			es.apos.trBase[ROLL] = 0.0f;
 			want = VRA_Work( va, ent, &es, &av, saberHand );
 			if ( want ) {

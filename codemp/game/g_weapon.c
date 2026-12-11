@@ -4586,7 +4586,8 @@ void FireWeapon( gentity_t *ent, qboolean altFire ) {
 			}
 		}
 		else if (ent->s.number < MAX_CLIENTS &&
-			ent->client->ps.m_iVehicleNum && ent->s.weapon == WP_BLASTER)
+			ent->client->ps.m_iVehicleNum && ent->s.weapon == WP_BLASTER &&
+			!(ent->client->pers.cmd.buttons & BUTTON_VR_YOKE))	//OpenJK VR: not a VR rider steering by their hands - they shoot where their gun hand points
 		{ //riding a vehicle...with blaster selected
 			vec3_t vehTurnAngles;
 			gentity_t *vehEnt = &g_entities[ent->client->ps.m_iVehicleNum];

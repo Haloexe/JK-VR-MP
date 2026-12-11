@@ -1656,6 +1656,7 @@ typedef struct cgs_s {
 	int					vrWallGrip;		// OpenJK VR: the server hangs VR players on walls they grip ("vrWallGrip 1": cg_vrwall.c) - 2: and
 										// they climb anything they grip
 	qboolean			vrWalker;		// OpenJK VR: the server lets VR players drive an AT-ST from its cockpit ("vrWalker 1": cg_vrwalker.c)
+	qboolean			vrRide;			// OpenJK VR: ...and ride a swoop from its seat ("vrRide 1": cg_vrride.c)
 	qboolean			vrRealBlades;	// OpenJK VR: the server fights with the blades in VR players' hands ("vrSaber 1": the
 										// trigger isn't the attack button there - a tap's the saber's switch, cg_vrbody.c)
 
@@ -1958,6 +1959,23 @@ int			CG_VR_WalkerWeaponHand( void );
 qboolean	CG_VR_WalkerAim( int vehNum, vec3_t start, vec3_t dir );
 void		CG_VR_WalkerAimDot( void );
 void		CG_VR_WalkerChat( const char *text );
+void		CG_VR_RideRegister( void );
+void		CG_VR_RideInit( void );
+qboolean	CG_VR_RideWanted( void );
+qboolean	CG_VR_RideView( void );
+qboolean	CG_VR_InSeat( void );
+qboolean	CG_VR_RideBody( void );
+qboolean	CG_VR_RideYaw( float *yaw );
+float		CG_VR_RideEyesAhead( void );
+void		CG_VR_RideRiderEyes( const vec3_t eyes );
+qboolean	CG_VR_RideHolding( void );
+qboolean	CG_VR_RideHides( const centity_t *cent );
+void		CG_VR_RideFrame( const vrClientState_t *vr );
+int			CG_VR_RideZones( void );
+int			CG_VR_RideButtons( void );
+int			CG_VR_RideWeaponHand( int normal );
+int			CG_VR_RideBusyHands( void );
+void		CG_VR_RideAnimEvent( const centity_t *cent, const animevent_t *ev );
 // cg_vrgun.c (OpenJK VR: both hands on your gun)
 void		CG_VR_GunFrame( const vrClientState_t *vr );
 int			CG_VR_GunZones( void );

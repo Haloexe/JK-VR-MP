@@ -2627,6 +2627,9 @@ static int VR_RoleKey( int control, int h ) {
 		if ( VR_WeaponHand() < 0 ) {
 			return -1;
 		}
+		if ( vr.inCockpit && vr.cockpit.seat && h != VR_WeaponHand() && VR_WeaponHand() != 2 ) {
+			return -1;	// (on a seat, a hand holding no weapon: its trigger's the seat's - VR_SetCockpit)
+		}
 		return ( h == VR_WeaponHand() || VR_WeaponHand() == 2 ) ? VR_KEY_TRIGGER_R : VR_KEY_TRIGGER_L;
 	}
 	return ( ( h == VR_HAND_LEFT ) == ( VR_GunHand() == VR_HAND_LEFT ) ) ? VR_KEY_GRIP_R : VR_KEY_GRIP_L;
@@ -2833,6 +2836,16 @@ them, told it here: ext.VR_SetCockpitScreens). In it:
   out of it, it's no Use there either). The game's Use held goes on and
   on (TryUse, every 100 ms): out of the AT-ST, right behind it, facing it,
   it'd put you straight back in.
+A seat (a swoop's or a tauntaun's: the cgame's cg_vrride.c) is one too, but
+for its triggers - none presses anything but the one in the hand holding
+your weapon; the rest are the cgame's to read, the bars' go and brake (a
+hand's trigger isn't the other key, VR_RoleKey) - and for whether your
+commands walk: as its gait says (vrCockpit_t.gait), not the keys. And on a
+seat your gun hand aims a gun in it (VR_WantHandAim; your view's angles the
+seat's yaw and the hand's from its front: VR_ApplyHeadAim), and the trigger
+that would light your saber by the attack button lights it by the game's
+switch (VR_SeatSaberOut: the game never lights one by attacking on a
+vehicle).
 
 ================================================================================
 */
@@ -2854,6 +2867,10 @@ void VR_SetCockpit( const vrCockpit_t *cockpit ) {
 	vr.cockpit = *cockpit;
 	vr.cockpit.move = Com_Clamp( -1.0f, 1.0f, vr.cockpit.move );
 	vr.cockpit.turn = Com_Clamp( -1.0f, 1.0f, vr.cockpit.turn );
+	vr.cockpit.seat = (qboolean)( vr.cockpit.seat != qfalse );
+	if ( vr.cockpit.gait != VR_GAIT_WALK && vr.cockpit.gait != VR_GAIT_RUN ) {
+		vr.cockpit.gait = VR_GAIT_KEYS;
+	}
 	vr.cockpitTime = cls.realtime ? cls.realtime : 1;
 }
 
@@ -2878,14 +2895,25 @@ static qboolean VR_InCockpit( void ) {
 		cls.state == CA_ACTIVE && cl.snap.valid && cl.snap.ps.m_iVehicleNum && !VR_GameOwnsView() );
 }
 
+// Whether you sit on a seat now (a swoop's, a tauntaun's - not a cockpit):
+// one, as tracking last had it, and its word still holding.
+static qboolean VR_OnSeat( void ) {
+	return (qboolean)( vr.inCockpit && vr.cockpit.seat && VR_InCockpit() );
+}
+
 // Your command, in one (VR_AddMovement): as the cgame says it drives it.
 static void VR_CockpitMovement( usercmd_t *cmd ) {
 	const int now = Sys_Milliseconds();
 
 	cmd->forwardmove = ClampChar( (int)( vr.cockpit.move * 127.0f ) );
 	cmd->rightmove = ClampChar( (int)( -vr.cockpit.turn * 127.0f ) );
+	if ( vr.cockpit.gait == VR_GAIT_WALK ) {
+		cmd->buttons |= BUTTON_WALKING;		// (a seat's gait: a tauntaun at a walk)
+	} else if ( vr.cockpit.gait == VR_GAIT_RUN ) {
+		cmd->buttons &= ~BUTTON_WALKING;
+	}
 	if ( cmd->upmove > 0 ) {
-		cmd->buttons |= BUTTON_ALT_ATTACK;	// (A, jump: the second weapon)
+		cmd->buttons |= BUTTON_ALT_ATTACK;	// (A, jump: the second weapon - a seat's boost, its sprint)
 	}
 	cmd->upmove = 0;
 	// the way out: a grip held a moment (no getting out by a slip of it), then
@@ -4117,7 +4145,8 @@ static qboolean VR_GameOwnsView( void ) {
 }
 
 // Ranged weapons aim with the gun hand (VR_GunHand); the saber, fists,
-// scopes, vehicles and emplaced guns keep aiming with the head.
+// scopes, vehicles and emplaced guns keep aiming with the head - but for a
+// seat's (VR_OnSeat: a gun's in your hand there, the cgame's).
 static qboolean VR_WantHandAim( void ) {
 	// a short tracking dropout doesn't flip the aim back to the head
 	if ( !vr_handAim->integer || Sys_Milliseconds() - vr.handTrackTime[VR_GunHand()] > 500 ) {
@@ -4129,7 +4158,7 @@ static qboolean VR_WantHandAim( void ) {
 		return qfalse;
 	}
 	const playerState_t *ps = &cl.snap.ps;
-	if ( ps->zoomMode || ps->m_iVehicleNum || ps->emplacedIndex ) {
+	if ( ps->zoomMode || ( ps->m_iVehicleNum && !VR_OnSeat() ) || ps->emplacedIndex ) {
 		return qfalse;
 	}
 	// spectators and saber-only modes (duels, Jedi Master, true Jedi)
@@ -5099,10 +5128,14 @@ void VR_ApplyHeadAim( void ) {
 	if ( vr.inCockpit ) {
 		// in a cockpit: its yaw and your head's from its front, your head's
 		// pitch - where you look from it, which aims (the server's delta
-		// taken out: its view's those)
+		// taken out: its view's those). On a seat with a gun in your hand
+		// (VR_WantHandAim), your gun hand's instead: where it points from it.
 		const float pitchMax = ( vr.cockpit.lookPitch > 1.0f && vr.cockpit.lookPitch < 88.0f ) ? vr.cockpit.lookPitch - 0.5f : 88.0f;
-		cl.viewangles[YAW] = vr.cockpit.yaw + AngleSubtract( vr.headYaw, vr.cockpitRef ) - SHORT2ANGLE( cl.snap.ps.delta_angles[YAW] );
-		cl.viewangles[PITCH] = Com_Clamp( -pitchMax, pitchMax, vr.headPitch ) - SHORT2ANGLE( cl.snap.ps.delta_angles[PITCH] );
+		const qboolean hand = (qboolean)( vr.cockpit.seat && vr.aimFromHand );
+		cl.viewangles[YAW] = vr.cockpit.yaw + AngleSubtract( hand ? vr.handAimYaw : vr.headYaw, vr.cockpitRef ) -
+			SHORT2ANGLE( cl.snap.ps.delta_angles[YAW] );
+		cl.viewangles[PITCH] = Com_Clamp( -pitchMax, pitchMax, hand ? vr.handAimPitch : vr.headPitch ) -
+			SHORT2ANGLE( cl.snap.ps.delta_angles[PITCH] );
 		return;
 	}
 
@@ -5206,6 +5239,18 @@ void VR_SetUserPose( const vrUserPose_t *pose ) {
 // though you've turned since (VR_ForcePoll).
 static float VR_PoseTurn( void ) {
 	return vrPoseTurn;
+}
+
+// Whether your saber's out in your hand on a seat (VR_OnSeat: a swoop's, a
+// tauntaun's): chosen, not thrown, your VR body drawn there (the cgame's
+// latest report: its avatar), no blade of it lit in your VR hands. The game
+// lights none by its attack button on a vehicle (bg_saber.c) - its switch
+// does (as the saber's weapon key: Cmd_ToggleSaber_f).
+static qboolean VR_SeatSaberOut( void ) {
+	const int age = cls.realtime - vrUserPoseTime;
+
+	return (qboolean)( VR_OnSeat() && cl.snap.ps.weapon == WP_SABER && !cl.snap.ps.saberInFlight && cl.snap.ps.saberHolstered &&
+		age >= 0 && age <= 1000 && vrUserPose.avatar.valid && !vrUserPose.valid );
 }
 
 // The trigger and the saber, where the server fights with your real blade:
@@ -5353,6 +5398,19 @@ static void VR_FillCmdPoseMain( usercmd_t *cmd, vrUserPose_t *out ) {
 			}
 		}
 	}
+
+	// On a seat, the trigger that would light your saber by the attack button
+	// lights it by the game's switch instead (VR_SeatSaberOut: the game lights
+	// none by attacking on a vehicle) - holding on, nothing more.
+	if ( pressed && !out->valid && VR_SeatSaberOut() ) {
+		cmd->buttons &= ~BUTTON_ATTACK;
+		if ( !cmd->generic_cmd ) {
+			cmd->generic_cmd = GENCMD_SABERSWITCH;
+		} else {
+			vrSaberSwitchQueued = qtrue;	// (a Force power went in this one)
+		}
+		vrAttackSwallowed = qtrue;
+	}
 }
 
 // A trigger on a saber's hilt tapped (VR_HandControl): the saber's switch.
@@ -5360,7 +5418,8 @@ static void VR_FillCmdPoseMain( usercmd_t *cmd, vrUserPose_t *out ) {
 // out of the air instead: nothing). Out, the attack button lights it, as the
 // game's own does (predicted: the blade's there at once) - on every command
 // till it's lit in your hands, VR_TAP_LIGHT_MS at most (the game won't light
-// it while a swing or a parry's still going).
+// it while a swing or a parry's still going); on a seat, the game's switch
+// (VR_SeatSaberOut: it lights none by its attack there).
 #define VR_TAP_LIGHT_MS		300
 static int			vrSaberLightUntil;	// (the cls.realtime the attack button's on till; 0: not)
 
@@ -5380,6 +5439,14 @@ static void VR_SaberTapCmd( usercmd_t *cmd, const vrUserPose_t *out, qboolean ta
 				} else {
 					vrSaberSwitchQueued = qtrue;	// (a Force power went in this one)
 				}
+			}
+			return;
+		}
+		if ( VR_SeatSaberOut() ) {
+			if ( !cmd->generic_cmd ) {
+				cmd->generic_cmd = GENCMD_SABERSWITCH;
+			} else {
+				vrSaberSwitchQueued = qtrue;
 			}
 			return;
 		}

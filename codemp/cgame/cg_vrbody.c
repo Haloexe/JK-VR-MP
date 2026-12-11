@@ -55,6 +55,7 @@ General Public License version 2, like the rest of OpenJK.
 #include "cg_local.h"
 #include "ghoul2/G2.h"
 #include "game/bg_vrsaber.h"
+#include "game/bg_vrride.h"	// (a VR rider's seat: BG_VRRideSeat)
 #include "qcommon/vr_fingers.h"
 
 #define VRB_TURN_OFF		0x00000100	// G2SURFACEFLAG_NODESCENDANTS: surface and its children off
@@ -2148,13 +2149,29 @@ static qboolean CG_VRB_BodyUsable( centity_t *cent ) {
 	}
 	if ( ( cent->currentState.eFlags & ( EF_DEAD | EF_RAG | EF_NODRAW ) ) || cent->isRagging ||
 		( cent->currentState.eFlags2 & EF2_HELD_BY_MONSTER ) || cent->currentState.heldByClient ||
-		cent->currentState.m_iVehicleNum || cent->currentState.weapon == WP_EMPLACED_GUN ) {
-		return qfalse;	// the game's own posing wins
+		( cent->currentState.m_iVehicleNum && !CG_VR_InSeat() ) || cent->currentState.weapon == WP_EMPLACED_GUN ) {
+		return qfalse;	// the game's own posing wins (riding: on a swoop's or a tauntaun's seat, your body's there - cg_vrride.c)
 	}
 	return qtrue;
 }
 
 static qboolean CG_VRB_OtherUsable( centity_t *cent );
+
+// Whether a player rides a swoop or a tauntaun from its seat - their game's
+// VR body there, sat as the game sits its rider (cg_vrride.c, bg_vrride.h):
+// on one, its rider. (Riding: the game's riding animation, upright, nowhere
+// but where it seats them - the arms alone on their hands.)
+static qboolean CG_VRB_Seated( const centity_t *cent ) {
+	const int v = cent->currentState.m_iVehicleNum;
+	const centity_t *veh;
+
+	if ( v <= 0 || v >= ENTITYNUM_WORLD ) {
+		return qfalse;
+	}
+	veh = &cg_entities[v];
+	return (qboolean)( veh->m_pVehicle && BG_VRRideSeat( veh->m_pVehicle->m_pVehicleInfo ) &&
+		veh->currentState.owner == cent->currentState.number );
+}
 
 // You, drawn as your VR body - or another player in VR, drawn as theirs.
 qboolean CG_VR_BodyActive( centity_t *cent ) {
@@ -2281,6 +2298,46 @@ static float CG_VRB_BendLately( void ) {
 	return ( cg.time - vrb.bendTime >= 0 && cg.time - vrb.bendTime <= 500 ) ? VRB_SmoothStep( 0.0f, 1.0f, vrb.bend ) : 0.0f;
 }
 
+// A tauntaun's rider's legs in its stride (they keep it on its seat in your
+// view, CG_VRB_SeatAnim: they move with it).
+static qboolean CG_VRB_TauntaunStride( int anim ) {
+	switch ( anim ) {
+	case BOTH_VT_WALK_FWD:
+	case BOTH_VT_WALK_REV:
+	case BOTH_VT_WALK_FWD_L:
+	case BOTH_VT_WALK_FWD_R:
+	case BOTH_VT_RUN_FWD:
+	case BOTH_VT_RUN_REV:
+	case BOTH_VT_RUN_FWD_L:
+	case BOTH_VT_RUN_FWD_R:
+		return qtrue;
+	default:
+		return qfalse;
+	}
+}
+
+// Your rider's animation on a swoop's or a tauntaun's seat (cg_vrride.c), in
+// your own view: sat still - its riding pose (BOTH_VS_IDLE, BOTH_VT_IDLE), not
+// leaning into a turn, hunched for a boost, hit, looking round or swinging the
+// game's swings, which would put its head where yours isn't (your head moves
+// the view, your hands your arms); a tauntaun's rider's legs keep its stride.
+// Everyone else sees the game's.
+static void CG_VRB_SeatAnim( const animation_t *anims, int *legsAnim, int *torsoAnim ) {
+	const int v = cg.predictedPlayerState.m_iVehicleNum;
+	const centity_t *veh = ( v > 0 && v < ENTITYNUM_WORLD ) ? &cg_entities[v] : NULL;
+	const qboolean animal = (qboolean)( veh && veh->m_pVehicle && veh->m_pVehicle->m_pVehicleInfo &&
+		veh->m_pVehicle->m_pVehicleInfo->type == VH_ANIMAL );
+	const int idle = animal ? BOTH_VT_IDLE : BOTH_VS_IDLE;
+
+	if ( !anims[idle].numFrames ) {
+		return;	// (on its seat, as your body's drawn only there riding: CG_VRB_BodyUsable)
+	}
+	*torsoAnim = idle;
+	if ( !animal || !CG_VRB_TauntaunStride( *legsAnim ) ) {
+		*legsAnim = idle;
+	}
+}
+
 // The body's animation, before it is drawn: a VR body stays upright through
 // flips and rolls, as you do in your headset; and standing still it stands up
 // straight, as you do (its eyes then where yours are, so your hands sit on it
@@ -2311,6 +2368,14 @@ void CG_VR_BodyAnim( centity_t *cent, int *legsAnim, int *torsoAnim ) {
 	}
 	CG_VRB_NoteStanding( cent, qfalse );
 	if ( !anims ) {
+		return;
+	}
+	if ( cent->currentState.m_iVehicleNum ) {
+		// riding, from its seat: the game's riding animation, as everyone
+		// sees it - your own, in your view, sat still on it (CG_VRB_SeatAnim)
+		if ( cent->currentState.number == cg.clientNum ) {
+			CG_VRB_SeatAnim( anims, legsAnim, torsoAnim );
+		}
 		return;
 	}
 	if ( roll || airDuck || BG_FlippingAnim( *legsAnim ) || BG_InSpecialJump( *legsAnim ) ) {
@@ -2401,12 +2466,20 @@ static const animation_t *CG_VRB_Anims( void );
 
 static float CG_VRB_BodyYaw( const vrClientState_t *vr ) {
 	vec3_t head[3];
-	float headYaw, diff, maxTwist, rate, dt;
+	float headYaw, diff, maxTwist, rate, dt, rideYaw;
 	qboolean posed;
 	const float speed = sqrtf( cg.predictedPlayerState.velocity[0] * cg.predictedPlayerState.velocity[0] +
 		cg.predictedPlayerState.velocity[1] * cg.predictedPlayerState.velocity[1] );
 
 	if ( vrb.yawTime == cg.time ) {
+		return vrb.worldYaw;
+	}
+	if ( CG_VR_RideYaw( &rideYaw ) ) {
+		// on a swoop's or a tauntaun's seat: its way, as the game turns its
+		// rider (cg_vrride.c) - your head looks round from there; off it after
+		// a while, your body faces where you look afresh
+		vrb.worldYaw = AngleNormalize360( rideYaw );
+		vrb.yawTime = cg.time;
 		return vrb.worldYaw;
 	}
 
@@ -5839,11 +5912,12 @@ static qboolean CG_VRB_Eyes( centity_t *cent, vec3_t out ) {
 
 // Whether the body's head turns the way theirs does here (not with the
 // game's head turn, CG_VR_BodyLook): Body Bends on, the body up - not
-// knocked down or getting up, in a pose or down (roleplay).
+// knocked down or getting up, in a pose or down (roleplay), nor riding (as
+// the riding animation has it, the game's rider's).
 static qboolean CG_VRB_OwnLook( centity_t *cent ) {
 	return (qboolean)( cg_vrBodyBend.integer && !BG_InKnockDown( cent->currentState.legsAnim ) &&
 		!BG_InKnockDown( cent->currentState.torsoAnim ) && !BG_VRPoseAnim( cent->currentState.legsAnim ) &&
-		!CG_RP_DownBody( cent ) );
+		!CG_RP_DownBody( cent ) && !cent->currentState.m_iVehicleNum );
 }
 
 // The body as animated, measured (qfalse: a model without these bones).
@@ -6573,8 +6647,8 @@ static qboolean CG_VRB_OtherUsable( centity_t *cent ) {
 	}
 	if ( ( cent->currentState.eFlags & ( EF_DEAD | EF_RAG | EF_NODRAW ) ) || cent->isRagging ||
 		( cent->currentState.eFlags2 & EF2_HELD_BY_MONSTER ) || cent->currentState.heldByClient ||
-		cent->currentState.m_iVehicleNum || cent->currentState.weapon == WP_EMPLACED_GUN ) {
-		return qfalse;	// the game's own posing wins
+		( cent->currentState.m_iVehicleNum && !CG_VRB_Seated( cent ) ) || cent->currentState.weapon == WP_EMPLACED_GUN ) {
+		return qfalse;	// the game's own posing wins (riding: a swoop's or a tauntaun's - its seat, theirs: CG_VRB_Seated)
 	}
 	st = &vrbOthers[n];
 	if ( !st->init ) {
@@ -6673,6 +6747,14 @@ static void CG_VRB_OtherPose( centity_t *cent, refEntity_t *legs ) {
 	vrbRemote = &vrb.avatar;
 	CG_VRB_HideHolstered( cent, cgs.clientinfo[n].vrHasHolsters );	// (their sabers in their holsters: cg_vrholster.c)
 	vrbRemote = NULL;
+	if ( cent->currentState.m_iVehicleNum ) {
+		// riding, from its seat: where the game seats its rider, not moved
+		// under their head (as their game has them: cg_vrride.c)
+		VectorClear( vrb.shift );
+		vrb.bendEyesTime = 0;
+		vrbCur = &vrbSelf;
+		return;
+	}
 	VectorCopy( vrb.avatar.shift, vrb.shift );
 	VectorAdd( cent->lerpOrigin, vrb.avatar.head, vrb.bendEyes );
 	vrb.bendEyes[2] -= CG_VRB_ScaleLift( cent );
@@ -6795,9 +6877,13 @@ static void CG_VRB_OtherArms( centity_t *cent ) {
 	vrbCur = &vrbOthers[n];
 	CG_VRB_Init();
 	CG_VRB_AvatarInWorld( cent, &world );
-	vrbRemote = &world;
-	CG_VRB_BendBody( cent, NULL );	// (first: the arms reach from where it puts the shoulders)
-	vrbRemote = NULL;
+	if ( cent->currentState.m_iVehicleNum ) {
+		CG_VRB_ClearBody( cent->ghoul2 );	// (riding, from its seat: upright as the riding animation has them)
+	} else {
+		vrbRemote = &world;
+		CG_VRB_BendBody( cent, NULL );	// (first: the arms reach from where it puts the shoulders)
+		vrbRemote = NULL;
+	}
 	CG_VRB_PoseOther( cent, &world );
 	vrbCur = &vrbSelf;
 }
@@ -6916,6 +7002,71 @@ float CG_VR_RollEyeDrop( void ) {
 
 /*
 =================
+CG_VRB_SeatPose
+
+Your body on a swoop's or a tauntaun's seat (cg_vrride.c), as the game sits
+its rider - its riding animation (sat still in your view: CG_VRB_SeatAnim),
+facing its way. Its riding pose's eyes as drawn, told the seat (measured on
+it: CG_VR_RideRiderEyes - not its hands, whose forearms are a fist's:
+CG_VRB_SetHand). Then the body moved for its eyes to be just behind yours,
+as on foot - up and down too, so wherever your head goes (and the seat's
+rise and fall, smoothed for your view) its head stays out of your view
+(moved no further than VRB_SEAT_SHIFT_MAX: else as far as that).
+=================
+*/
+#define VRB_SEAT_SHIFT_MAX		24.0f
+
+static void CG_VRB_SeatPose( centity_t *cent, refEntity_t *legs, float yaw ) {
+	vec3_t eyes, head, headAxis[3], fwd, shift;
+	float len;
+	int anim;
+
+	if ( !CG_VRB_Eyes( cent, eyes ) ) {
+		return;
+	}
+
+	// the riding pose's eyes as drawn: from the seat (its origin), its way -
+	// in its riding animation (sat a moment: the seat goes by that)
+	anim = cent->pe.legs.animationNumber;
+	if ( anim == BOTH_VS_IDLE || anim == BOTH_VT_IDLE ) {
+		matrix3_t ax;
+		vec3_t local, d;
+		int i;
+		AnglesToAxis( cent->turAngles, ax );
+		VectorSubtract( eyes, cent->lerpOrigin, d );
+		for ( i = 0; i < 3; i++ ) {
+			local[i] = DotProduct( d, ax[i] );
+		}
+		CG_VR_RideRiderEyes( local );
+	}
+
+	// its eyes just behind yours (as far as your view's ahead of its riding
+	// pose's: CG_VR_RideEyesAhead)
+	if ( !CG_VR_HeadPose( head, headAxis ) ) {
+		return;
+	}
+	VectorSet( fwd, cosf( DEG2RAD( yaw ) ), sinf( DEG2RAD( yaw ) ), 0.0f );
+	VectorMA( head, -CG_VR_RideEyesAhead(), fwd, head );
+	VectorSubtract( head, eyes, shift );
+	len = sqrtf( shift[0] * shift[0] + shift[1] * shift[1] );
+	if ( len > VRB_SEAT_SHIFT_MAX ) {
+		shift[0] *= VRB_SEAT_SHIFT_MAX / len;
+		shift[1] *= VRB_SEAT_SHIFT_MAX / len;
+	}
+	shift[2] = Com_Clamp( -VRB_SEAT_SHIFT_MAX, VRB_SEAT_SHIFT_MAX, shift[2] );
+
+	// (as on foot: the entity itself moved for the rest of the frame - put back
+	// in CG_VR_BodyEndFrame)
+	VectorAdd( cent->lerpOrigin, shift, cent->lerpOrigin );
+	VectorCopy( cent->lerpOrigin, legs->origin );
+	VectorCopy( cent->lerpOrigin, legs->oldorigin );
+	VectorCopy( cent->lerpOrigin, legs->lightingOrigin );
+	vrb.shiftedEnt = cent;
+	VectorCopy( shift, vrb.shift );
+}
+
+/*
+=================
 CG_VR_BodyPose
 
 Called from CG_Player after the game turned the model (with
@@ -6967,6 +7118,11 @@ void CG_VR_BodyPose( centity_t *cent, refEntity_t *legs ) {
 	// CG_VR_BodyAngles, as the game turned the body)
 	CG_VRB_ResetArms( cent->ghoul2 );
 	vrb.armsG2 = cent->ghoul2;
+
+	if ( CG_VR_InSeat() ) {
+		CG_VRB_SeatPose( cent, legs, yaw );	// (on a swoop's or a tauntaun's seat: cg_vrride.c)
+		return;
+	}
 
 	// Stand the body under the headset: sideways, the model's eyes go just
 	// behind yours (so the neck stays out of view); up and down, the body
@@ -7044,7 +7200,11 @@ void CG_VR_BodyArms( centity_t *cent ) {
 	if ( !vr || !cent->ghoul2 ) {
 		return;
 	}
-	CG_VRB_BendBody( cent, vr );	// (first: the arms reach from where it puts the shoulders)
+	if ( CG_VR_InSeat() ) {
+		CG_VRB_ClearBody( cent->ghoul2 );	// (on a seat: upright as the riding animation has you - cg_vrride.c)
+	} else {
+		CG_VRB_BendBody( cent, vr );	// (first: the arms reach from where it puts the shoulders)
+	}
 	if ( cg_vrBodyArms.integer ) {
 		CG_VRB_Arms( cent, vr, CG_VRB_BodyYaw( vr ) );
 		CG_VRB_LogHands( cent );
@@ -7522,21 +7682,27 @@ static int CG_VRB_SaberForce( const vrClientState_t *vr ) {
 static int CG_VRB_WeaponHand( void ) {
 	const int held = CG_VRH_WeaponHand();
 	const int walker = CG_VR_WalkerWeaponHand();
+	int hand, ride;
 
 	if ( walker != -2 ) {
 		return walker;	// (an AT-ST's cockpit: your gun hand's trigger its main guns, the other its second weapon - cg_vrwalker.c)
 	}
+	if ( held != -2 ) {
+		hand = held;	// (holsters: -1 your hands empty, 2 a saber in each - cg_vrholster.c)
+	} else if ( cg.predictedPlayerState.weapon == WP_SABER && vrbSelf.init && vrbSelf.holdTime &&
+		cg.time - vrbSelf.holdTime >= 0 && cg.time - vrbSelf.holdTime < 500 ) {
+		hand = vrbSelf.hold[0].hand;
+	} else {
+		hand = CG_VR_GunHand();
+	}
+	ride = CG_VR_RideWeaponHand( hand );
+	if ( ride != -2 ) {
+		return ride;	// (a swoop's or a tauntaun's seat: a hand holding a weapon is its own, the others' triggers ride it - cg_vrride.c)
+	}
 	if ( CG_RP_IsDown() ) {
 		return 2;	// (down - roleplay: either trigger gives up, whatever's in your hands or isn't - g_vrdown.c; nothing else of theirs does anything)
 	}
-	if ( held != -2 ) {
-		return held;	// (holsters: -1 your hands empty, 2 a saber in each - cg_vrholster.c)
-	}
-	if ( cg.predictedPlayerState.weapon == WP_SABER && vrbSelf.init && vrbSelf.holdTime &&
-		cg.time - vrbSelf.holdTime >= 0 && cg.time - vrbSelf.holdTime < 500 ) {
-		return vrbSelf.hold[0].hand;
-	}
-	return CG_VR_GunHand();
+	return hand;
 }
 
 // Your body as everyone else is to see it (offsets from the camera, like the
@@ -7710,9 +7876,11 @@ void CG_VR_BodyEndFrame( void ) {
 	CG_VR_WallFrame( vr );
 	CG_VR_SaberDropFrame( vr );	// (your saber down: where a hand takes it up or calls it - cg_vrsaberdrop.c)
 	CG_VR_WalkerFrame( vr );	// (an AT-ST's cockpit: its yoke, what's drawn of it - cg_vrwalker.c)
+	CG_VR_RideFrame( vr );		// (a swoop's seat: its bars, your hands on them - cg_vrride.c)
 	if ( CG_VR_Engine() && trap->ext.VR_SetGrabZones ) {
 		trap->ext.VR_SetGrabZones( ( ( vr && vrb.twoHandTime == cg.time ) ? vrb.grabZones : 0 ) | CG_VRH_Zones() | CG_VR_GunZones() |
-			CG_VR_WallZones() | CG_VR_WallCatch() | CG_VR_SaberDropZones() | CG_VR_WalkerZones() | ( CG_VRH_GripHolds() ? VR_GRAB_HOLDS : 0 ) );
+			CG_VR_WallZones() | CG_VR_WallCatch() | CG_VR_SaberDropZones() | CG_VR_WalkerZones() | CG_VR_RideZones() |
+			( ( CG_VRH_GripHolds() || CG_VR_RideHolding() ) ? VR_GRAB_HOLDS : 0 ) );
 	}
 	// (holsters: the rules your commands go by, and their markers - cg_vrholster.c)
 	CG_VRH_SayButtons();

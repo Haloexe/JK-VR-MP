@@ -18,6 +18,24 @@ lightsaber you really swing. Built on [OpenJK](https://github.com/JACoders/OpenJ
 >
 > It comes with no warranty of any kind (see the [licence](#licence)).
 
+## New since 0.1.8
+
+- **Ride a swoop from its seat:** get on a swoop and you sit on it, where its
+  rider sits, instead of watching from behind. Take hold of its bars and turn
+  them like a bike's to steer - your head only looks around - with the right
+  trigger to go, the left to brake and A to boost. The horizon stays level as
+  it banks, its bumps reach you as a gentle rise and fall, and you feel its
+  hum and its landings in your hands. Servers running this build steer it by
+  your hands (`g_vrRide 0` turns it off); players without VR ride as ever.
+- **...and a tauntaun from its saddle:** hold its reins, pull one toward you to
+  turn, flick them to walk on and again to run, pull both back to slow down
+  and hold them to back up. You feel its footfalls in your hands.
+- **Fight from the seat:** one hand steers, the other holds your saber or your
+  gun - you swing the saber as you will, cutting as on foot, and a gun fires
+  where your hand points it. Your body sits there as the game sits its
+  rider, its arms on your hands, and players without VR see your saber arm
+  where it is too, on servers running this build.
+
 ## New since 0.1.7
 
 - **Hits land when you see them, online too:** your saber's cuts and clashes
