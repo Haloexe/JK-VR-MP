@@ -50,6 +50,17 @@ fights with those blades instead of the animated ones:
 	player waits there for their moves of that moment (G_VRSaberHoldsBolt),
 	in case their blade met it first. (g_vrSaberBolts 0: bolts are blocked
 	for VR players automatically, as for anyone.)
+  - Realistic sabers (g_vrSaberRealistic 1; "vrSaber 2" in the serverinfo,
+	so the games draw them so too - cg_vrbody.c): blades are solid to each
+	other. No blow breaks a guard (VRS_Breaks): a blade that meets another
+	stops there, whatever its weight and speed. And a blow is blocked if
+	the blades met as either player saw them: a VR player's blade meets
+	another VR player's where they saw it (both kept in the history, as the
+	animated ones: VRS_RecordOne), and a VR blade's cut on a VR player waits
+	until that player's moves for that moment are in, like an animated
+	one's - their blade meeting it by then, in their eyes, blocks it
+	(G_VRSaberDefersHit, VRS_Clash). (Without lag compensation, the blades
+	as they are.)
 
 This file is part of the OpenJK source code and is licensed under the GNU
 General Public License version 2, like the rest of OpenJK.
@@ -725,8 +736,42 @@ qboolean G_VREngine( void ) {
 	return vrEngine;
 }
 
+// Realistic sabers (g_vrSaberRealistic): blades solid to each other.
+static qboolean VRS_Realistic( void ) {
+	return (qboolean)( G_VRSaberOn() && g_vrSaberRealistic.integer > 0 );
+}
+
+// ("vrSaber 2": realistic sabers - their games draw no blade through
+// another, cg_vrbody.c)
 void G_VRSaberPublish( void ) {
-	trap->Cvar_Set( "vrSaber", G_VRSaberOn() ? "1" : "0" );
+	trap->Cvar_Set( "vrSaber", G_VRSaberOn() ? ( VRS_Realistic() ? "2" : "1" ) : "0" );
+}
+
+// "realisticsabers [on|off]" - the server's console, or rcon (the Roleplay
+// menu's Server page sets g_vrSaberRealistic the same way): realistic sabers
+// on or off, or, without a word, how they are.
+void G_VRSaberRealisticCommand( void ) {
+	char arg[16];
+	qboolean on;
+
+	if ( trap->Argc() < 2 ) {
+		Com_Printf( "Realistic sabers are %s (g_vrSaberRealistic %i)%s. Usage: realisticsabers <on|off>\n",
+			( g_vrSaberRealistic.integer > 0 ) ? "on" : "off", g_vrSaberRealistic.integer,
+			G_VRSaberOn() ? "" : " - but VR players' real blades aren't used on this server (g_vrSaber 0, or an engine without VR poses)" );
+		return;
+	}
+	trap->Argv( 1, arg, sizeof( arg ) );
+	if ( !Q_stricmp( arg, "on" ) || !strcmp( arg, "1" ) ) {
+		on = qtrue;
+	} else if ( !Q_stricmp( arg, "off" ) || !strcmp( arg, "0" ) ) {
+		on = qfalse;
+	} else {
+		Com_Printf( "Usage: realisticsabers <on|off>\n" );
+		return;
+	}
+	trap->Cvar_Set( "g_vrSaberRealistic", on ? "1" : "0" );
+	Com_Printf( on ? "Realistic sabers on: blades are solid to each other - none goes through another, no blow breaks a guard, "
+		"and a blow is blocked if the blades met as either player saw them.\n" : "Realistic sabers off: as before.\n" );
 }
 
 void G_VRSaberClientReset( int clientNum ) {
@@ -1638,8 +1683,12 @@ static int VRS_Strength( const gclient_t *cl, const vrSaberWeight_t *w, float sp
 
 // Does a blow (strength, at speed) break the guard or attack it meets
 // (theirs) and carry on through? Only a heavy blade swung at full speed,
-// and only one two or more stronger; anything less is parried.
+// and only one two or more stronger; anything less is parried. (Realistic
+// sabers: never.)
 static qboolean VRS_Breaks( const gclient_t *cl, const vrSaberWeight_t *w, float speed, int strength, int theirs ) {
+	if ( VRS_Realistic() ) {
+		return qfalse;	// (realistic sabers: no blade goes through another)
+	}
 	return (qboolean)( ( w == &vrSaberWeights[VRS_HEAVY] || w == &vrSaberWeights[VRS_HEAVY2] ) &&
 		speed >= w->fullSpeed * VRS_SpeedScale( cl ) && strength >= theirs + 2 );
 }
@@ -1765,8 +1814,11 @@ static vrsClash_t VRS_ClashReact( gentity_t *self, const vrsOtherBlade_t *ob, ve
 
 // Our blade met another VR player's blade at point: sparks, and the
 // stronger blow wins. Returns qtrue if ours carries on (it broke their
-// guard), qfalse if it stops there.
-static qboolean VRS_Clash( gentity_t *self, int s, int b, const vrsOtherBlade_t *ob, vec3_t point, const vec3_t moveDir, float speed ) {
+// guard), qfalse if it stops there. (vrTime: when we saw it, our command
+// time. Realistic sabers: a cut of theirs on us that reached us after this,
+// as we saw it, never did - it waits for this: G_VRSaberDefersHit.)
+static qboolean VRS_Clash( gentity_t *self, int s, int b, const vrsOtherBlade_t *ob, vec3_t point, const vec3_t moveDir, float speed,
+	int vrTime ) {
 	gentity_t *other = ob->ent;
 	vrSaberState_t *vs = VRS_State( self );
 	const vrSaberWeight_t *w = VRS_Weight( self );
@@ -1774,6 +1826,10 @@ static qboolean VRS_Clash( gentity_t *self, int s, int b, const vrsOtherBlade_t 
 	const vrSaberState_t *ovs;
 	vrsClash_t result;
 	int recover = 0;
+
+	if ( VRS_Realistic() && VRS_Unlag() && G_VRSaberClient( other ) ) {
+		VRS_CancelPending( other->s.number, self->s.number, vrTime - VR_UNLAG_SLACK, -1 );
+	}
 
 	if ( vs->clashEnt == other->s.number && level.time - vs->clashSeen < 150 ) {
 		// the same clash going on: the blades held together - a VR blade
@@ -2403,6 +2459,37 @@ static qboolean VRS_Impact( gentity_t *self, const vrSaberWeight_t *w, gentity_t
 	return VRS_Knockdown( w, victim, power, dmg );
 }
 
+// A VR player's blow on another, with realistic sabers: it waits for the
+// other's moves (G_VRSaberDefersHit), and so does its shove (VRS_Impact) - it
+// lands with the cut (VRS_LandPending), or not at all.
+typedef struct {
+	int						time;		// level.time of the cut (0: none)
+	const vrSaberWeight_t	*w;
+	vec3_t					moveDir;
+	float					frac, power, dmg;
+} vrsImpactWait_t;
+
+static vrsImpactWait_t	vrsImpactWait[MAX_CLIENTS][MAX_CLIENTS];	// [attacker][victim]
+
+static void VRS_WaitImpact( gentity_t *self, const vrSaberWeight_t *w, gentity_t *victim, const vec3_t moveDir, float frac,
+	float power, float dmg ) {
+	vrsImpactWait_t *iw;
+
+	if ( self->s.number < 0 || self->s.number >= MAX_CLIENTS || victim->s.number < 0 || victim->s.number >= MAX_CLIENTS ) {
+		return;
+	}
+	iw = &vrsImpactWait[self->s.number][victim->s.number];
+	if ( iw->time == level.time && iw->dmg >= dmg ) {
+		return;	// (another blade's, harder, this frame)
+	}
+	iw->time = level.time;
+	iw->w = w;
+	VectorCopy( moveDir, iw->moveDir );
+	iw->frac = frac;
+	iw->power = power;
+	iw->dmg = dmg;
+}
+
 static void VRS_Hit( gentity_t *self, int s, int b, gentity_t *victim, vec3_t point, const vec3_t base, const vec3_t dir,
 	float length, float t, const vec3_t moveDir ) {
 	vrSaberState_t *vs = VRS_State( self );
@@ -2479,7 +2566,7 @@ static void VRS_Hit( gentity_t *self, int s, int b, gentity_t *victim, vec3_t po
 			memset( &ob, 0, sizeof( ob ) );
 			ob.ent = victim;
 			ob.saber = ob.blade = VR_POSE_MAX_SABERS;	// (no blade of theirs to measure)
-			VRS_Clash( self, s, b, &ob, point, moveDir, speed );
+			VRS_Clash( self, s, b, &ob, point, moveDir, speed, (int)t );
 			return;
 		}
 
@@ -2507,7 +2594,11 @@ static void VRS_Hit( gentity_t *self, int s, int b, gentity_t *victim, vec3_t po
 		self->client->ps.saberEventFlags |= ( self->enemy == victim ) ? SEF_HITENEMY : SEF_HITOBJECT;
 	}
 	if ( dmg > VR_SABER_BURN ) {
-		knockedDown = VRS_Impact( self, w, victim, moveDir, frac, speed / fullSpeed, dmg );
+		if ( G_VRSaberDefersHit( self, victim, s ) ) {
+			VRS_WaitImpact( self, w, victim, moveDir, frac, speed / fullSpeed, dmg );	// (it lands with the cut)
+		} else {
+			knockedDown = VRS_Impact( self, w, victim, moveDir, frac, speed / fullSpeed, dmg );
+		}
 		if ( vs->swing.on ) {
 			vs->swing.cuts++;
 		}
@@ -2549,7 +2640,11 @@ that time. So:
     for the moment of the cut have come in: if their blade met that attack
     by then (their block, in their eyes), or cut its owner down before it,
     the cut never happened; else it lands.
-VR blades against each other are judged as they are now.
+VR blades against each other are judged as they are now - but with realistic
+sabers (g_vrSaberRealistic) a VR player's blades are kept too: each VR
+player's sweep meets the others' VR blades where they saw them, and a VR
+blade's cut on a VR player waits like an animated one's (VRS_Clash cancels
+it: their block, in their eyes).
 --------------------------------------------------------------------------------
 */
 
@@ -2604,6 +2699,7 @@ static struct {
 	int			saberNum, bladeNum;
 	qboolean	surfaceSet;			// the part of the body it hit (where it hit, dismemberment)
 	int			surface;
+	vrsImpactWait_t	impact;			// (a VR player's blow, realistic sabers: its shove, as it was; time 0: none)
 } vrsPending[VRS_MAX_PENDING];
 
 // The other players near a VR player, moved back to where that player saw
@@ -2629,12 +2725,17 @@ static void VRS_ResetUnlag( int clientNum ) {
 		memset( vrsHist, 0, sizeof( vrsHist ) );
 		memset( vrsHistNpc, 0, sizeof( vrsHistNpc ) );
 		memset( vrsPending, 0, sizeof( vrsPending ) );
+		memset( vrsImpactWait, 0, sizeof( vrsImpactWait ) );
 		return;
 	}
 	if ( clientNum >= MAX_CLIENTS ) {
 		return;
 	}
 	memset( &vrsHist[clientNum], 0, sizeof( vrsHist[clientNum] ) );
+	memset( vrsImpactWait[clientNum], 0, sizeof( vrsImpactWait[clientNum] ) );
+	for ( i = 0; i < MAX_CLIENTS; i++ ) {
+		vrsImpactWait[i][clientNum].time = 0;
+	}
 	for ( i = 0; i < VR_BOLT_HELD; i++ ) {
 		vrsHeld[i].need[clientNum] = 0.0;
 	}
@@ -2819,8 +2920,31 @@ static void VRS_RecordOne( int c, gentity_t *ent ) {
 	lagShown = VRS_BladeShownLag( ent );
 	smp->bladeTime = ( vrsHist[c].placedTime ? vrsHist[c].placedTime : level.time ) - lagShown;
 	body = ( lagShown && prev ) ? prev->origin : smp->origin;
-	if ( G_VRSaberClient( ent ) || !smp->solid ) {
-		return;	// (VR blades: their own poses; and nobody blocks with a blade when dead)
+	if ( !smp->solid ) {
+		return;	// (nobody blocks with a blade when dead)
+	}
+	if ( G_VRSaberClient( ent ) ) {
+		// a VR player's blades: their newest poses, as everyone sees them in
+		// this frame's snapshot - kept for realistic sabers alone (the other
+		// VR players' sweeps meet them where they saw them); else their own
+		// poses are all there is of them
+		if ( !VRS_Realistic() ) {
+			return;
+		}
+		smp->bladeTime = level.time;	// (a player's moves come in before the frame)
+		for ( s = 0; s < MAX_SABERS && s < VR_POSE_MAX_SABERS; s++ ) {
+			for ( b = 0; b < VRS_HIST_BLADES && b < VR_POSE_MAX_BLADES; b++ ) {
+				vec3_t base, dir;
+				if ( !VRS_BladeOn( cl, s, b ) || !G_VRSaberBlade( ent, s, b, base, dir ) ) {
+					continue;
+				}
+				VectorCopy( base, smp->base[s][b] );
+				VectorMA( base, cl->saber[s].blade[b].lengthMax, dir, tip );
+				VRS_ClipBlade( ent->s.number, smp->base[s][b], tip, smp->tip[s][b] );	// (as far as it reaches before a wall)
+				smp->bladeMask[s] |= 1 << b;
+			}
+		}
+		return;
 	}
 	for ( s = 0; s < MAX_SABERS; s++ ) {
 		for ( b = 0; b < VRS_HIST_BLADES; b++ ) {
@@ -3158,8 +3282,8 @@ qboolean G_VRSaberDefersHit( gentity_t *attacker, gentity_t *victim, int saberNu
 	if ( attacker->s.number < 0 || attacker->s.number >= MAX_CLIENTS || victim->s.number < 0 || victim->s.number >= MAX_CLIENTS ) {
 		return qfalse;	// (players and bots; an NPC's cut lands as it comes)
 	}
-	if ( G_VRSaberClient( attacker ) ) {
-		return qfalse;	// (a VR player's blade - even one whose poses lag - isn't kept)
+	if ( G_VRSaberClient( attacker ) && !VRS_Realistic() ) {
+		return qfalse;	// (a VR player's blade - even one whose poses lag - isn't kept: but it is for realistic sabers)
 	}
 	if ( saberNum == 0 && attacker->client->ps.saberInFlight ) {
 		return qfalse;	// (a thrown saber: blocked as it comes, G_VRSaberStopsThrown)
@@ -3167,9 +3291,24 @@ qboolean G_VRSaberDefersHit( gentity_t *attacker, gentity_t *victim, int saberNu
 	return G_VRSaberActive( victim );
 }
 
-// An animated blade cut a VR player (G_VRSaberDefersHit): the cut lands once
-// their moves for this moment have come in, unless their blade met it first
-// (VRS_MeetAnimated cancels it).
+// A VR player's blow's shove, waiting with its cut (VRS_WaitImpact): taken
+// into the cut that waits.
+static void VRS_TakeImpact( int slot ) {
+	const int a = vrsPending[slot].attacker, v = vrsPending[slot].victim;
+
+	if ( a < 0 || a >= MAX_CLIENTS || v < 0 || v >= MAX_CLIENTS || vrsImpactWait[a][v].time != level.time ) {
+		return;
+	}
+	if ( !vrsPending[slot].impact.time || vrsImpactWait[a][v].dmg > vrsPending[slot].impact.dmg ) {
+		vrsPending[slot].impact = vrsImpactWait[a][v];
+	}
+	vrsImpactWait[a][v].time = 0;
+}
+
+// An animated blade cut a VR player (G_VRSaberDefersHit) - or, with realistic
+// sabers, a VR player's blade did: the cut lands once their moves for this
+// moment have come in, unless their blade met it first (VRS_MeetAnimated,
+// VRS_Clash cancel it).
 void G_VRSaberDeferHit( gentity_t *attacker, gentity_t *victim, const vec3_t dir, const vec3_t spot, int dmg, int dflags,
 	int saberNum, int bladeNum ) {
 	int i, slot = -1, oldest = -1;
@@ -3188,6 +3327,7 @@ void G_VRSaberDeferHit( gentity_t *attacker, gentity_t *victim, const vec3_t dir
 			vrsPending[i].time == level.time ) {
 			vrsPending[i].dmg += dmg;		// (another blade of theirs, the same frame)
 			vrsPending[i].dflags |= dflags;
+			VRS_TakeImpact( i );
 			return;
 		}
 		if ( oldest < 0 || vrsPending[i].time < vrsPending[oldest].time ) {
@@ -3204,8 +3344,12 @@ void G_VRSaberDeferHit( gentity_t *attacker, gentity_t *victim, const vec3_t dir
 	vrsPending[slot].victim = victim->s.number;
 	vrsPending[slot].time = level.time;
 	vrsPending[slot].seen = level.time - VRS_BladeShownLag( attacker );
-	vrsPending[slot].swing = vrsHist[attacker->s.number].placedTime == level.time ?
-		vrsHist[attacker->s.number].bladeSwing : VRS_SwingId( attacker->s.number );	// (as the blade that cut shows)
+	if ( G_VRSaberClient( attacker ) ) {
+		vrsPending[slot].swing = -1;	// (a VR blade's: no attack of the game's - any meeting blocks it)
+	} else {
+		vrsPending[slot].swing = vrsHist[attacker->s.number].placedTime == level.time ?
+			vrsHist[attacker->s.number].bladeSwing : VRS_SwingId( attacker->s.number );	// (as the blade that cut shows)
+	}
 	VectorCopy( dir, vrsPending[slot].dir );
 	VectorCopy( spot, vrsPending[slot].spot );
 	vrsPending[slot].dmg = dmg;
@@ -3216,6 +3360,7 @@ void G_VRSaberDeferHit( gentity_t *attacker, gentity_t *victim, const vec3_t dir
 		vrsPending[slot].surfaceSet = qtrue;
 		vrsPending[slot].surface = victim->client->g2LastSurfaceHit;
 	}
+	VRS_TakeImpact( slot );
 }
 
 // The VR player's blade met that attacker's at (their) time 'since' +
@@ -3276,6 +3421,11 @@ static void VRS_LandPending( int i ) {
 		// (where on the body it hit, as when it was made)
 		victim->client->g2LastSurfaceHit = vrsPending[i].surface;
 		victim->client->g2LastSurfaceTime = level.time;
+	}
+	if ( vrsPending[i].impact.time && vrsPending[i].impact.w ) {
+		// (a VR player's blow, realistic sabers: its shove with it)
+		VRS_Impact( attacker, vrsPending[i].impact.w, victim, vrsPending[i].impact.moveDir, vrsPending[i].impact.frac,
+			vrsPending[i].impact.power, vrsPending[i].impact.dmg );
 	}
 	G_Damage( victim, attacker, attacker, vrsPending[i].dir, vrsPending[i].spot, vrsPending[i].dmg,
 		vrsPending[i].dflags, MOD_SABER );
@@ -3383,8 +3533,9 @@ static int VRS_GatherBlades( gentity_t *self, const vec3_t mins, const vec3_t ma
 		// its blades as they are now (a broken guard lets swings through)...
 		nowOn = (qboolean)( other->health >= 1 && other->client->ps.weapon == WP_SABER && !BG_SabersOff( &other->client->ps ) &&
 			!PM_SaberInBrokenParry( other->client->ps.saberMove ) );
-		// ...or as they were (lag compensation: a player's, a bot's, an NPC's)
-		kept = (qboolean)( unlag && hc >= 0 && !G_VRSaberClient( other ) && vrsHist[hc].count );
+		// ...or as they were (lag compensation: a player's, a bot's, an NPC's -
+		// a VR player's too with realistic sabers, VRS_RecordOne)
+		kept = (qboolean)( unlag && hc >= 0 && ( !G_VRSaberClient( other ) || VRS_Realistic() ) && vrsHist[hc].count );
 		if ( !nowOn && !kept ) {
 			continue;
 		}
@@ -4243,7 +4394,7 @@ static void VRS_SweepSegment( gentity_t *self, int s, int b, const vrSaberSample
 				along = Com_Clamp( 0.0f, length, DotProduct( rel, dir ) );
 				speed = wasStopped ? 0.0f : VRS_SwingSpeed( vs, s, b, t, along );	// (stopped: a guard)
 				if ( G_VRSaberClient( others[i].ent ) ) {
-					goesOn = VRS_Clash( self, s, b, &others[i], point, moveDir, speed );
+					goesOn = VRS_Clash( self, s, b, &others[i], point, moveDir, speed, (int)t );
 				} else {
 					goesOn = VRS_MeetAnimated( self, s, b, others[i].ent, others[i].saber, others[i].blade, point, moveDir, speed,
 						(int)t, attackingAt, swingAt );

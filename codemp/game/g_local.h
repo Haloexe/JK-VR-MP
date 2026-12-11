@@ -1582,6 +1582,7 @@ qboolean	G_VRSaberOn( void );
 qboolean	G_VRPosesAvailable( void );
 qboolean	G_VREngine( void );
 void		G_VRSaberPublish( void );
+void		G_VRSaberRealisticCommand( void );	// "realisticsabers [on|off]": realistic sabers on or off (g_vrSaberRealistic)
 qboolean	G_VRSaberBodyYaw( int clientNum, float *yaw );
 qboolean	G_VRSaberAvatar( int clientNum, vrAvatar_t *out );
 void		G_VRSaberHiltRange( gentity_t *ent, int s, float *lo, float *hi );

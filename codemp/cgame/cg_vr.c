@@ -176,6 +176,7 @@ void CG_VR_ParseServerinfo( const char *info ) {
 	cgs.vrWalker = (qboolean)( atoi( Info_ValueForKey( info, "vrWalker" ) ) == VR_WALKER_RULE );	// (an AT-ST from its cockpit, by these rules: cg_vrwalker.c)
 	cgs.vrRide = (qboolean)( atoi( Info_ValueForKey( info, "vrRide" ) ) == VR_RIDE_RULE );	// (a swoop from its seat: cg_vrride.c)
 	cgs.vrRealBlades = (qboolean)( atoi( Info_ValueForKey( info, "vrSaber" ) ) > 0 );	// (a hilt's trigger: cg_vrbody.c)
+	cgs.vrRealisticSabers = (qboolean)( atoi( Info_ValueForKey( info, "vrSaber" ) ) >= 2 );	// (no blade through another: cg_vrbody.c)
 }
 
 static void CG_VR_BarrelTrace( trace_t *tr, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end, int pass, int mask ) {

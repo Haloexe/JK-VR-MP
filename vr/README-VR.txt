@@ -1126,7 +1126,8 @@ server running this build: your real blade is the weapon.
     only where their cores really touch, at the same moment - not their
     glow, and not the box round the saber - whether you swing into a bot's
     blade or its swing comes at yours, and one blade never passes through
-    another (except a heavy blow breaking a guard).
+    another (except a heavy blow breaking a guard - never with realistic
+    sabers, below).
     When they meet they spark, your hand buzzes hard, and the swinging
     blade can't cut for a moment while it recovers. The stronger blow wins:
     weight, plus one if the swing was at full speed. Your swing into a
@@ -1177,7 +1178,22 @@ server running this build: your real blade is the weapon.
     aren't in the way, and walls and floors never are - the blade sinks
     into them, sparking, as it always has. cg_vrSaberSolid 0 lets blades
     pass through each other again (the game still stops them where they
-    met).
+    met) - not on a server with realistic sabers.
+  * Realistic sabers: a server can make blades solid to each other, always
+    (its owner turns it on: the Roleplay menu's Server page, "Saber
+    physics: Realistic", or  realisticsabers on  at its console or by
+    rcon; it's off unless they do). Then no blow breaks a guard - a bot's,
+    a VR player's or the automatic block of someone without VR - however
+    heavy and fast it is. Your blade never slips by: push on as far as you
+    like and it stays resting on the other blade, pressed on as hard as it
+    gets, with a hard knock in your hand as your hand gets past where it
+    would have slipped; take your hand back, or round its end, and it
+    comes away. Another VR player's blade can't go through yours on your
+    screen either: it rests on yours where they met. And a blow is blocked
+    if the blades met as either player saw them: a cut on a VR player
+    lands only once their moves of that moment are in (see PLAYING WITH
+    OTHERS) - a moment later, so its blood shows then, not at once - and
+    never if their blade met yours first as they saw it.
   * Bots fight back with their guard: they see your swing coming and raise
     their saber into its path - how often and how quickly goes with their
     saber defence. It still has to meet your blade to stop it: change the
@@ -1249,7 +1265,8 @@ server running this build: your real blade is the weapon.
           heavier the blade; a kill: a long, heavy one;
           blades meeting: a knock, harder the faster your swing (longer
           the heavier the blade), then a grind while they rest together,
-          harder the harder you push, and a sharp give if it slips by; a
+          harder the harder you push, and a sharp give if it slips by
+          (realistic sabers: a hard knock where it would have); a
           grind when it scrapes a wall;
           a bolt going off your blade: a sharp tap;
           getting cut: a jolt in both hands.
@@ -1282,7 +1299,8 @@ server running this build: your real blade is the weapon.
     stick down, or press left.
   * Cutting someone ends your spawn protection, like attacking always has.
 On normal servers the saber works the old way (the trigger swings).
-Servers fighting this way show "vrSaber 1" in their server info.
+Servers fighting this way show "vrSaber 1" in their server info
+("vrSaber 2": realistic sabers, above).
 Server settings: g_vrSaber (1; 0 = the old animated combat),
 g_vrSaberLight / g_vrSaberMedium / g_vrSaberHeavy (each "cut-from
 full-damage-at max-damage recover": swing speeds in m/s, recovery after a
@@ -1293,6 +1311,8 @@ half as hard), g_vrSaberKnockdown (1.5: how fast a heavy blow has to be to
 knock someone down, in times its full-damage speed - five sixths of it
 with both hands on a red blade; higher: harder blows; 0: never),
 g_vrSaberUnlag (1: blades judged as the VR player saw them, below),
+g_vrSaberRealistic (0; 1: realistic sabers, above - or realisticsabers
+on|off),
 g_vrSaberBolts (1: VR players' blades deflect blaster bolts; 0: bolts are
 blocked for them automatically, as before), g_vrArmsForAll (1: players of
 the normal game see VR players' sabers where they're held, and their arms
@@ -1592,8 +1612,9 @@ for your moves of that moment - if your blade met that swing of theirs
 first, or cut them down first, the cut never lands. Bolts too: your blade
 meets them where you saw them, and one that hits something near you
 waits for your moves of that moment. (Between two VR players, blades
-meet where the server has them. Server setting g_vrSaberUnlag 0 turns it
-off.)
+meet where the server has them - with realistic sabers, where either of
+them saw them, so a VR player's cut on another waits for the other's
+moves too. Server setting g_vrSaberUnlag 0 turns it off.)
 
 VOICE CHAT: talk to the players near you, and hear them from where they
 are - louder near, quieter further off, from the side they're on, their
@@ -1999,12 +2020,14 @@ character there.
   The menu's other pages: Chat & cards (speech bubbles, cards and Remember
 me on or off: cg_rpBubbles, cg_rpCards, cg_rpRemember), Help, and Server,
 for the owner: roleplay on or off, characters per account, how far talk
-reaches and whether running out of health downs players - straight into a
-game you host; on your own server, after typing its rcon password into the
-page (it shows the server's settings as they are). Its Companions: how
-many come out with each player (none, 1 or 2), how many on the server at
-once, and whether they may look like player models. Its Admins makes an
-account an admin, or not (the console shows the server's answer).
+reaches, whether running out of health downs players and Saber physics
+(Standard, or Realistic: realistic sabers, under SABER COMBAT) - straight
+into a game you host; on your own server, after typing its rcon password
+into the page (it shows the server's settings as they are). Its
+Companions: how many come out with each player (none, 1 or 2), how many on
+the server at once, and whether they may look like player models. Its
+Admins makes an account an admin, or not (the console shows the server's
+answer).
   In the console (Shift+~):  new <account> <password>,  login <account>
 <password>,  logout,  changepassword <old> <new>,  bio (of whom you look
 at), and  rp  for your characters: rp new <name>, rp play <name or
@@ -2171,10 +2194,12 @@ MOVEMENT, VR VIEW AND VR FORCE, above.)
                          not a saber passed over from the other hand: it
                          stays at the angle it lay at as you passed it)
   cg_vrSaberSolid 1      0 = blades pass through each other (the game
-                         still stops them where they met)
+                         still stops them where they met); not on a
+                         server with realistic sabers
   cg_vrSaberShow 1       0 = your cuts' and clashes' sound and sparks wait
                          for the server's word on them (a moment later
-                         online), as in the stock game
+                         online), as in the stock game (with realistic
+                         sabers, a cut on a VR player always does)
   cg_vrTwoHand 1         0 = the left grip never takes hold of the hilt
   cg_vrFingers 1         0 = your character's fingers as the animation
                          has them (Setup, VR: Finger Tracking)
@@ -2288,11 +2313,16 @@ KNOWN LIMITATIONS
     else's cut on you lands only once your moves for that moment are in -
     a moment later on their screen; with much lag (over a quarter second)
     it lands anyway. Between two VR players blades meet where the server
-    has them, so those blocks are the most exact with a low ping.
+    has them (with realistic sabers, as either of them saw them), so those
+    blocks are the most exact with a low ping.
   * Solid blades stop only your own blade. Another player's blade is drawn
     where they had it a moment ago; one swung fast into yours can pass
     through it on your screen (it stopped on yours in their game, or the
-    server parried it).
+    server parried it). With realistic sabers another VR player's blade
+    rests on yours on your screen too, but a bot's, or the blade of a
+    player without VR, goes as the game animates it: swung fast into
+    yours, it can still pass through it on your screen (the server
+    parried it).
   * Demos recorded with this build in games hosted with it (record, or
     the server's svrecord / sv_autoDemo of players running it) keep the VR
     bodies, so they play back in this build only (the normal game and

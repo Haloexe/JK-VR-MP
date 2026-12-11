@@ -119,6 +119,7 @@ Type these in the server's window (on Linux, its terminal):
   sv_banaddr <number>       ban that client's address (or an address);
                             sv_listbans lists bans, sv_bandel <n> lifts one
   addbot <name> <1-5>       add a bot (botlist lists them), kickbots
+  realisticsabers on        realistic sabers (below; off: as before)
   g_vrSaberDebug 1          print every VR cut and clash
   quit                      stop the server
 
@@ -417,6 +418,20 @@ GOOD TO KNOW
   this build see VR players as they really move either way.
   g_vrArmsForAll 0 (or the Server page's "Non-VR players see"): the game's
   saber stance for them, as before.
+* Realistic sabers (off unless you turn them on: realisticsabers on, or
+  g_vrSaberRealistic 1, at the console or by rcon, or the Roleplay menu's
+  Server page, "Saber physics: Realistic" - at once, no map change): blades
+  are solid to each other. No blow breaks a guard - a bot's, a VR
+  player's, or the automatic block of a player without VR - however heavy
+  and fast; a VR player's blade never slips past another, and other VR
+  players' blades rest on theirs on their screen; and a blow is blocked if
+  the blades met as either player saw them - so a VR player's cut on
+  another VR player waits for the other's moves of that moment (a quarter
+  of a second at most), as cuts on VR players by everyone else always
+  have, and their guard meeting it as they saw it stops it. The server
+  info shows "vrSaber 2". Players of an earlier build or the normal game
+  play as ever (their guard just never breaks). server.cfg sets it as the
+  server starts: to keep it on, put g_vrSaberRealistic 1 there.
 * A VR player's heavy blade (red, or any other held with both hands) shoves
   whoever it cuts, and a blow swung half as fast again as its full-damage
   speed (red's: 11.3 m/s at the default speeds; with both hands on red, a

@@ -1659,6 +1659,8 @@ typedef struct cgs_s {
 	qboolean			vrRide;			// OpenJK VR: ...and ride a swoop from its seat ("vrRide 1": cg_vrride.c)
 	qboolean			vrRealBlades;	// OpenJK VR: the server fights with the blades in VR players' hands ("vrSaber 1": the
 										// trigger isn't the attack button there - a tap's the saber's switch, cg_vrbody.c)
+	qboolean			vrRealisticSabers;	// OpenJK VR: ...realistic sabers, blades solid to each other ("vrSaber 2": none drawn
+										// through another, cg_vrbody.c)
 
 } cgs_t;
 

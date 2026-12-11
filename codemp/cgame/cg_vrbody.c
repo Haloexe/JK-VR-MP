@@ -358,8 +358,10 @@ typedef struct vrbState_s {
 		int			heldEnt;		// ...whose...
 		vec3_t		heldPoint;		// ...where they touch (on the other one, world)...
 		vec3_t		heldNormal;		// ...and the way from there to yours
+		float		heldSgn;		// ...yours the way the hilt points (1), or the other way (-1: a staff's second blade)
 		float		pressLag;		// degrees it trailed your hand by as it met it
 		float		press;			// 0..1: how hard it's pressed on, toward slipping by (felt)
+		qboolean	hardStop;		// realistic sabers: pushed on past where it would slip by (felt once, as it got there)
 		int			slipUntil;		// it slipped by: no blade stops it until then
 		int			brokeTime;		// (the log: a heavy blow went through one then)
 	}			blade[2];
@@ -458,6 +460,7 @@ static void CG_VRB_Feel( int hand, float peak, int hold, float tail, int decay, 
 static void CG_VRB_FeelBlade( int hand, float peak, int hold, float tail, int decay, float grain );
 static void CG_VRB_NoteOtherBlade( centity_t *cent, int saberNum, int bladeNum, const vec3_t base, const vec3_t dir, float length );
 static void CG_VRB_BladeSolid( int h, const vrClientState_t *vr, const vec3_t pivot, const vec3_t want, vec3_t out );
+static void CG_VRB_OtherBladeSolid( centity_t *cent, int h, const vrAvatarHand_t *ah, vec3_t out );
 static void CG_VRB_TouchFeel( void );
 static void CG_VRB_Heft( void );
 static void CG_VRB_FeelFrame( void );
@@ -6839,10 +6842,12 @@ static void CG_VRB_PoseOther( centity_t *cent, const vrAvatar_t *world ) {
 		for ( h = 0; h < 2; h++ ) {
 			const vrAvatarHand_t *ah = &world->hand[h];
 			vr.handValid[h] = ( ah->grip != VR_GRIP_NONE ) ? qtrue : qfalse;
-			// a blade points where theirs does (not where a controller would)
+			// a blade points where theirs does (not where a controller would) -
+			// with realistic sabers, never through yours
 			if ( ah->grip == VR_GRIP_SABER ) {
 				vrb.blade[h].valid = qtrue;
 				VectorCopy( ah->dir, vrb.blade[h].out );
+				CG_VRB_OtherBladeSolid( cent, h, ah, vrb.blade[h].out );
 				vrb.blade[h].outTime = cg.time;
 			} else {
 				vrb.blade[h].valid = qfalse;
@@ -8456,6 +8461,14 @@ in the way (the game lets those pass too), nor are thrown sabers; and
 walls and floors never are: a lightsaber cuts them. cg_vrSaberSolid 0:
 blades pass through each other (the game still stops them where they met).
 
+Realistic sabers (the server's g_vrSaberRealistic: "vrSaber 2" in its
+serverinfo - cgs.vrRealisticSabers): solid whatever cg_vrSaberSolid says,
+and nothing goes through - no blow breaks through (as the game has it), and
+yours never slips by: however far on your hand goes it rests on the other
+blade, pressed on as hard as it gets, a hard stop felt as it gets past
+where it would have slipped. Another VR player's blade can't go through
+yours as you see it either (CG_VRB_OtherBladeSolid).
+
 It works from the blades as drawn last frame. From the hold on the hilt
 (the controller's grip, where the arm puts it - CG_VRB_SolveArm) your blade
 lies along where it points, from its emitter to its tip, and turns about
@@ -8743,11 +8756,14 @@ static void CG_VRB_Theirs( float mySpeed, const vrClientState_t *vr, const vrbOt
 // Would a blow of the blade in hand h go on through that one, as the game
 // reckons it (VRS_Breaks)? A heavy blade swung at full speed, two or more
 // stronger than the other (CG_VRB_MyStrength, CG_VRB_Theirs) - and the
-// faster of the two.
+// faster of the two. (Realistic sabers: never.)
 static qboolean CG_VRB_SolidBreaks( int h, const vrClientState_t *vr, const vrbOtherBlade_t *o ) {
 	const float speed = vrb.swing.handSpeed[h];
 	vrbTheirs_t theirs;
 
+	if ( cgs.vrRealisticSabers ) {
+		return qfalse;	// (realistic sabers: no blade goes through another)
+	}
 	if ( CG_VRB_Weight( qtrue ) != VRB_HEAVY || speed < vrbFullAt[VRB_HEAVY] * CG_VRB_CutScale() ) {
 		return qfalse;
 	}
@@ -8803,14 +8819,23 @@ static void CG_VRB_BladeSolid( int h, const vrClientState_t *vr, const vec3_t pi
 	vrbSolidOther_t others[VRB_OTHER_BLADES];
 	vrbSolidContact_t rest;
 	int numMine = 0, numOthers = 0, held = -1, i, b, pass;
-	float push = 0.0f;
+	float push = 0.0f, restSgn = 1.0f;
 	vec3_t loose, d;
 
 	VectorCopy( out, loose );	// (where it would be)
 	VectorCopy( out, d );
 	memset( &rest, 0, sizeof( rest ) );
+	if ( cgs.vrRealisticSabers && kept && vrb.blade[h].heldTime && vrb.blade[h].heldTime == vrb.blade[h].lastTime &&
+		vrb.blade[h].heldSgn * DotProduct( want, vrb.blade[h].heldNormal ) < 0.0f ) {
+		// realistic sabers: resting on a blade last frame, your hand still on
+		// through it - even pointing straight out across it, or further round,
+		// where the plane through it can't place your blade - it goes on from
+		// where it rested: on that blade still, unless it's moved off it (round
+		// its end, or the blade's gone)
+		VectorCopy( vrb.blade[h].last, d );
+	}
 
-	if ( kept && s >= 0 && cg_vrSaberSolid.integer && cg.time - vrb.blade[h].slipUntil >= 0 ) {
+	if ( kept && s >= 0 && ( cg_vrSaberSolid.integer || cgs.vrRealisticSabers ) && cg.time - vrb.blade[h].slipUntil >= 0 ) {
 		// the hand's blades as drawn last frame, from the hold on the hilt -
 		// and where that has them pointing as they were let last frame
 		for ( b = 0; b < VR_POSE_MAX_BLADES; b++ ) {
@@ -8880,6 +8905,7 @@ static void CG_VRB_BladeSolid( int h, const vrClientState_t *vr, const vec3_t pi
 						held = others[i].ent;
 						push = c.push;
 						rest = c;
+						restSgn = mine[b].sgn;
 					}
 				}
 			}
@@ -8898,7 +8924,21 @@ static void CG_VRB_BladeSolid( int h, const vrClientState_t *vr, const vec3_t pi
 		vrb.blade[h].heldEnt = held;
 		VectorCopy( rest.point, vrb.blade[h].heldPoint );
 		VectorCopy( rest.normal, vrb.blade[h].heldNormal );
+		vrb.blade[h].heldSgn = restSgn;
 		slipAt = Com_Clamp( VRB_SOLID_SLIP, VRB_SOLID_SLIP_MAX, vrb.blade[h].pressLag + VRB_SOLID_SLIP_MORE );
+		if ( push > slipAt && cgs.vrRealisticSabers ) {
+			// realistic sabers: it never slips by - however far on your hand
+			// goes, it rests there, pressed on as hard as it gets (a hard stop
+			// felt as it gets there)
+			if ( !vrb.blade[h].hardStop ) {
+				vrb.blade[h].hardStop = qtrue;
+				CG_VRB_FeelBlade( h, 1.0f, 40, 0.6f, 140, 0.2f );
+				CG_VRB_Log( "solid: your blade held on %i's however far your hand goes (realistic sabers; %.0f deg on)\n", held, push );
+			}
+			push = slipAt;
+		} else if ( push <= slipAt ) {
+			vrb.blade[h].hardStop = qfalse;
+		}
 		if ( push > slipAt ) {
 			// your hand went on too far: it slips by
 			vrb.blade[h].slipUntil = cg.time + VRB_SOLID_SLIP_MS;
@@ -8928,12 +8968,146 @@ static void CG_VRB_BladeSolid( int h, const vrClientState_t *vr, const vec3_t pi
 			}
 			VectorCopy( d, out );
 		}
+	} else {
+		vrb.blade[h].hardStop = qfalse;	// (off it: felt again as it's pushed that far again)
 	}
 
 	// (for the next frame)
 	VectorCopy( pivot, vrb.blade[h].pivot );
 	VectorCopy( out, vrb.blade[h].last );
 	vrb.blade[h].lastYaw = yaw;
+	vrb.blade[h].lastTime = cg.time;
+}
+
+/*
+=================
+CG_VRB_OtherBladeSolid
+
+Realistic sabers: another VR player's blade (vrb: theirs; in hand h, held as
+ah has it) can't go through yours as you see it either. Theirs is drawn
+where they had it a moment ago - in their game it stopped on yours, or the
+server parried it - so as you see it, it turns about their hold on the hilt
+as little as it takes to rest on yours, on the side it was on last frame
+(CG_VRB_SolidPair: as yours does on theirs, CG_VRB_BladeSolid). Your blades
+as drawn this frame (yours are drawn before theirs); only yours stop it, and
+only where the game has blades meet (CG_VRB_SolidFoe). out: where their game
+has it point - turned, if it must be. (Once a frame: the second eye draws
+it as the first did.)
+=================
+*/
+static void CG_VRB_OtherBladeSolid( centity_t *cent, int h, const vrAvatarHand_t *ah, vec3_t out ) {
+	const int n = cent->currentState.number;
+	const qboolean kept = (qboolean)( vrb.blade[h].lastTime && cg.time - vrb.blade[h].lastTime > 0 &&
+		cg.time - vrb.blade[h].lastTime < 100 && DistanceSquared( ah->origin, vrb.blade[h].pivot ) < Square( VRB_SOLID_JUMP ) );
+	vrbSolidMine_t mine[VR_POSE_MAX_BLADES];
+	vrbSolidOther_t yours[VR_POSE_MAX_SABERS * VR_POSE_MAX_BLADES];
+	vrbOtherBlade_t foe;
+	vrbSolidContact_t rest;
+	vec3_t want, d;
+	int numMine = 0, numYours = 0, i, s, b, pass;
+	float push = 0.0f, restSgn = 1.0f;
+	qboolean rests = qfalse;
+
+	if ( vrb.blade[h].lastTime == cg.time ) {
+		VectorCopy( vrb.blade[h].last, out );	// (the second eye)
+		return;
+	}
+	VectorCopy( out, want );
+	VectorCopy( out, d );
+	memset( &foe, 0, sizeof( foe ) );
+	foe.ent = n;
+	foe.saber = ah->saber;
+	memset( &rest, 0, sizeof( rest ) );
+	if ( kept && cgs.vrRealisticSabers && vrbSaber.time == cg.time && CG_VRB_SolidFoe( &foe ) ) {
+		if ( vrb.blade[h].heldTime && vrb.blade[h].heldTime == vrb.blade[h].lastTime &&
+			vrb.blade[h].heldSgn * DotProduct( want, vrb.blade[h].heldNormal ) < 0.0f ) {
+			// resting on yours last frame, their hand still on through it -
+			// even pointing straight out across it, or further round: it goes
+			// on from where it rested (as yours does, CG_VRB_BladeSolid)
+			VectorCopy( vrb.blade[h].last, d );
+		}
+		// their blades of that saber as drawn last frame, from their hold on
+		// the hilt then
+		for ( i = 0; i < VRB_OTHER_BLADES && numMine < VR_POSE_MAX_BLADES; i++ ) {
+			const vrbOtherBlade_t *o = &vrbOtherBlades[i];
+			vrbSolidMine_t *m = &mine[numMine];
+			vec3_t u, rel;
+			if ( o->ent != n || o->saber != ah->saber || o->time != vrb.blade[h].lastTime ) {
+				continue;
+			}
+			VectorSubtract( o->tip, o->base, u );
+			m->len = VectorNormalize( u );
+			if ( m->len < VRB_SOLID_MIN ) {
+				continue;
+			}
+			m->index = o->blade;
+			m->sgn = ( DotProduct( u, vrb.blade[h].last ) >= 0.0f ) ? 1.0f : -1.0f;
+			VectorSubtract( o->base, vrb.blade[h].pivot, rel );
+			m->a = DotProduct( rel, u );
+			VectorMA( o->base, -m->a, u, m->H0 );	// (the hold: its line's point by the grip)
+			VectorSubtract( m->H0, vrb.blade[h].pivot, m->ofs );
+			if ( VectorLengthSquared( m->ofs ) > Square( 16.0f ) ) {
+				continue;	// (the hand isn't holding it there)
+			}
+			VectorScale( vrb.blade[h].last, m->sgn, m->u0 );
+			numMine++;
+		}
+		// yours, as drawn this frame - and where they were last frame
+		for ( s = 0; s < VR_POSE_MAX_SABERS && numMine; s++ ) {
+			for ( b = 0; b < VR_POSE_MAX_BLADES; b++ ) {
+				vrbSolidOther_t *x = &yours[numYours];
+				if ( !( vrbSaber.pose.bladeMask[s] & ( 1 << b ) ) ) {
+					continue;
+				}
+				VectorCopy( vrbSaber.base[s][b], x->P );
+				VectorSubtract( vrbSaber.tip[s][b], vrbSaber.base[s][b], x->e );
+				x->L = VectorNormalize( x->e );
+				if ( x->L < VRB_SOLID_MIN ) {
+					continue;
+				}
+				x->ent = cg.clientNum;
+				x->before = qfalse;
+				if ( vrbHands.prevTime && vrbHands.prevTime == vrb.blade[h].lastTime && ( vrbHands.prevMask[s] & ( 1 << b ) ) ) {
+					VectorCopy( vrbHands.prevBase[s][b], x->P0 );
+					VectorSubtract( vrbHands.prevTip[s][b], vrbHands.prevBase[s][b], x->e0 );
+					x->before = (qboolean)( VectorNormalize( x->e0 ) > 1.0f );
+				}
+				numYours++;
+			}
+		}
+		// each of theirs turned as little as keeps it out of each of yours
+		// (twice round: resting on one can push it into another)
+		for ( pass = 0; pass < 2; pass++ ) {
+			for ( b = 0; b < numMine; b++ ) {
+				vec3_t H;
+				VectorAdd( ah->origin, mine[b].ofs, H );
+				for ( i = 0; i < numYours; i++ ) {
+					vrbSolidContact_t c;
+					if ( CG_VRB_SolidPair( &mine[b], H, &yours[i], want, d, &c ) ) {
+						if ( !rests || c.push > push ) {
+							push = c.push;
+							rest = c;
+							restSgn = mine[b].sgn;
+						}
+						rests = qtrue;
+					}
+				}
+			}
+		}
+	}
+	if ( rests ) {
+		if ( !vrb.blade[h].heldTime || cg.time - vrb.blade[h].heldTime > VRB_SOLID_CONTACT ) {
+			CG_VRB_Log( "solid: %i's blade rests on yours as you see it (realistic sabers)\n", n );
+		}
+		vrb.blade[h].heldTime = cg.time;
+		VectorCopy( rest.normal, vrb.blade[h].heldNormal );
+		vrb.blade[h].heldSgn = restSgn;
+		VectorCopy( d, out );
+	}	// (or where their game has it)
+
+	// (for the next frame)
+	VectorCopy( ah->origin, vrb.blade[h].pivot );
+	VectorCopy( out, vrb.blade[h].last );
 	vrb.blade[h].lastTime = cg.time;
 }
 
@@ -8979,6 +9153,11 @@ static qboolean CG_VRB_ShowCut( int ent, int saberNum, int bladeNum, const vec3_
 
 	if ( !cg_vrSaberShow.integer ) {
 		return qfalse;
+	}
+	if ( cgs.vrRealisticSabers && ent >= 0 && ent < MAX_CLIENTS && vrbOthers[ent].avatarValid &&
+		cg.time - vrbOthers[ent].avatarTime >= 0 && cg.time - vrbOthers[ent].avatarTime < 500 ) {
+		return qfalse;	// (realistic sabers: a cut on a VR player waits for their moves - they may have blocked it, as
+						// they saw it - so the game's word shows it, if it lands: VRS_LandPending)
 	}
 	memset( &es, 0, sizeof( es ) );
 	es.number = ENTITYNUM_WORLD;

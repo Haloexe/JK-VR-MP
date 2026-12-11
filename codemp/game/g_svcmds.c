@@ -508,6 +508,10 @@ qboolean	ConsoleCommand( void ) {
 	if ( !Q_stricmp( cmd, "rp" ) ) {
 		return G_RPConsoleCommand();	// OpenJK VR: rp list | rename | delete | password (g_vrrp.c)
 	}
+	if ( !Q_stricmp( cmd, "realisticsabers" ) ) {
+		G_VRSaberRealisticCommand();	// OpenJK VR: realistic sabers on or off (g_vrsaber.c)
+		return qtrue;
+	}
 
 	command = (svcmd_t *)Q_LinearSearch( cmd, svcmds, numsvcmds, sizeof( svcmds[0] ), svcmdcmp );
 	if ( !command )

@@ -2262,7 +2262,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 228 400 20
+			rect            40 226 400 18
 			text            "Characters per account:"
 			cvar            "ui_rpSrvChars"
 			cvarFloatList
@@ -2299,7 +2299,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 250 400 20
+			rect            40 245 400 18
 			text            "Talk reaches:"
 			cvar            "ui_rpSrvRange"
 			cvarFloatList
@@ -2336,7 +2336,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 272 400 20
+			rect            40 264 400 18
 			text            "When health runs out:"
 			cvar            "ui_rpSrvDowned"
 			cvarFloatList
@@ -2374,7 +2374,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 294 400 20
+			rect            40 283 400 18
 			text            "Grey Jedi:"
 			cvar            "ui_rpSrvGrey"
 			cvarFloatList
@@ -2412,7 +2412,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 316 400 20
+			rect            40 302 400 18
 			text            "Force Masters:"
 			cvar            "ui_rpSrvMaster"
 			cvarFloatList
@@ -2450,7 +2450,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_MULTI
 			style           WINDOW_STYLE_FILLED
-			rect            40 338 400 20
+			rect            40 321 400 18
 			text            "Non-VR players see:"
 			cvar            "ui_rpSrvArms"
 			cvarFloatList
@@ -2484,11 +2484,49 @@
 
 		itemDef
 		{
+			name            rp_srv_sabers
+			group           rp_srv_set
+			type            ITEM_TYPE_MULTI
+			style           WINDOW_STYLE_FILLED
+			rect            40 340 400 18
+			text            "Saber physics:"
+			cvar            "ui_rpSrvSabers"
+			cvarFloatList
+			{
+				"Standard" 0 "Realistic" 1
+			}
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      210
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Realistic: sabers are solid - no blade goes through another, no blow breaks a guard, and a blow is blocked if the blades met as either player saw them"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	rp_srv_sabers bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	rp_srv_sabers bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
 			name            rp_srv_admins
 			group           rp_srv_set
 			type            ITEM_TYPE_BUTTON
 			style           WINDOW_STYLE_FILLED
-			rect            450 228 120 20
+			rect            450 226 120 18
 			text            "Admins"
 			font            2
 			textscale       0.8
@@ -2523,7 +2561,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_BUTTON
 			style           WINDOW_STYLE_FILLED
-			rect            450 250 120 20
+			rect            450 245 120 18
 			text            "Companions"
 			font            2
 			textscale       0.8
@@ -2558,7 +2596,7 @@
 			group           rp_srv_set
 			type            ITEM_TYPE_BUTTON
 			style           WINDOW_STYLE_FILLED
-			rect            450 338 120 20
+			rect            450 340 120 18
 			text            "Apply"
 			font            2
 			textscale       0.8

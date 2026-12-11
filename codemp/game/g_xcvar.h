@@ -194,6 +194,7 @@ XCVAR_DEF( g_vrSaberKnockdown,			"1.5",			NULL,						CVAR_ARCHIVE_ND,								qtr
 XCVAR_DEF( g_vrSaberLight,				"1.8 5.3 25 150",	CVU_VRSaberWeights,	CVAR_ARCHIVE_ND,								qtrue )
 XCVAR_DEF( g_vrSaberLog,					"1",			NULL,						CVAR_ARCHIVE,									qfalse )
 XCVAR_DEF( g_vrSaberMedium,				"2.5 7.1 40 220",	CVU_VRSaberWeights,	CVAR_ARCHIVE_ND,								qtrue )
+XCVAR_DEF( g_vrSaberRealistic,			"0",			CVU_VRSaber,				CVAR_ARCHIVE,									qtrue )	// OpenJK VR: realistic sabers - blades solid to each other: no blow breaks a guard, one is blocked if the blades met as either player saw them, and nobody's blade is drawn through another ("vrSaber 2" in the serverinfo: g_vrsaber.c, cg_vrbody.c); 0: as before
 XCVAR_DEF( g_vrSaberSpeedScale,			"1",			NULL,						CVAR_ARCHIVE_ND,								qtrue )
 XCVAR_DEF( g_vrSaberThrow,				"1",			NULL,						CVAR_ARCHIVE,									qtrue )	// OpenJK VR: a VR player's saber let go of lit mid-swing is thrown, and comes back (g_vrsaberdrop.c); 0: dropped, as any let go of
 XCVAR_DEF( g_vrSaberUnlag,				"1",			NULL,						CVAR_ARCHIVE,									qtrue )
