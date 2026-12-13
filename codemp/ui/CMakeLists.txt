@@ -78,6 +78,7 @@ set(MPUIUIFiles
 	"${MPDir}/ui/ui_shared.c"
 	"${MPDir}/ui/ui_syscalls.c"
 	"${MPDir}/ui/ui_vrcomp.c"
+	"${MPDir}/ui/ui_vrcam.c"
 	"${MPDir}/ui/ui_vrcolor.c"
 	"${MPDir}/ui/ui_vrcontrols.c"
 	"${MPDir}/ui/ui_vrforce.c"

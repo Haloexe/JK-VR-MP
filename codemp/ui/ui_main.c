@@ -1487,6 +1487,8 @@ void UI_LoadMenus(const char *menuFile, qboolean reset) {
 	UI_VRComp_AddMenus();
 	// OpenJK VR: the Saber Colour page, and its button on the Lightsaber pages
 	UI_VRColor_AddMenus();
+	// OpenJK VR: the Camera menu (the stream camera's settings)
+	UI_VRCam_AddMenus();
 
 	trap->PC_RemoveAllGlobalDefines ( );
 }
@@ -6486,6 +6488,9 @@ static void UI_RunMenuScript(char **args)
 		{
 		}
 		else if ( UI_VRComp_Script( name, args ) )	// OpenJK VR: the Companions menu
+		{
+		}
+		else if ( UI_VRCam_Script( name, args ) )	// OpenJK VR: the Camera menu
 		{
 		}
 		else if ( UI_VRColor_Script( name, args ) )	// OpenJK VR: the Saber Colour page

@@ -4057,11 +4057,14 @@ static void ScanAndLoadShaderFiles( void )
 	// same name, one an older build left behind)
 	const char *builtin = R_VR_BuiltinShaderText();
 	const char *builtinAtst = R_VR_AtstShaderText();
-	s_shaderText = (char *)ri.Hunk_Alloc( strlen( builtin ) + strlen( builtinAtst ) + 3 + sum + numShaderFiles*2, h_low );
+	const char *builtinCam = R_VR_CamShaderText();	// (the stream camera's: tr_vrcam.cpp)
+	s_shaderText = (char *)ri.Hunk_Alloc( strlen( builtin ) + strlen( builtinAtst ) + strlen( builtinCam ) + 4 + sum + numShaderFiles*2, h_low );
 	s_shaderText[ 0 ] = '\0';
 	strcat( s_shaderText, builtin );
 	strcat( s_shaderText, "\n" );
 	strcat( s_shaderText, builtinAtst );
+	strcat( s_shaderText, "\n" );
+	strcat( s_shaderText, builtinCam );
 	strcat( s_shaderText, "\n" );
 	textEnd = s_shaderText + strlen( s_shaderText );
 

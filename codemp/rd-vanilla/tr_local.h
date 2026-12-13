@@ -588,6 +588,12 @@ static inline qboolean R_VROffscreen( void ) {
 	return ( vrs && ( vrs->active || vrs->offscreen ) ) ? qtrue : qfalse;
 }
 
+// OpenJK VR: the view being drawn is the stream camera's (vrRenderState_t.
+// camPass), or one through a portal or mirror: you, seen from outside - what's
+// only for your eyes isn't drawn (RF_FIRST_PERSON), what's only for mirrors is
+// (RF_THIRD_PERSON)
+#define R_VROutside()	( tr.viewParms.isPortal || tr.viewParms.vrOutside )
+
 // OpenJK VR: non-NULL only while the frame being rendered is the HUD on your
 // wrist's (vrRenderState_t.wristPass: the 2D alone, into its own picture)
 static inline const vrRenderState_t *R_VRWrist( void ) {
@@ -631,6 +637,8 @@ typedef struct viewParms_s {
 	vec3_t		pvsOrigin;			// may be different than or.origin for portals
 	qboolean	isPortal;			// true if this view is through a portal
 	qboolean	isMirror;			// the portal is a mirror, invert the face culling
+	qboolean	vrOutside;			// OpenJK VR: the stream camera's view (camPass) - you, seen from outside: what's only
+									// for your eyes isn't drawn, what's only for mirrors is (R_VROutside)
 	int			frameSceneNum;		// copied from tr.frameSceneNum
 	int			frameCount;			// copied from tr.frameCount
 	cplane_t	portalPlane;		// clip anything behind this if mirroring
@@ -1447,6 +1455,12 @@ void	R_InitImages( void );
 // OpenJK VR: the renderer's own images and shaders for blades of any colour (tr_vrsaber.cpp)
 void		R_VR_CreateSaberImages( void );
 const char	*R_VR_BuiltinShaderText( void );
+// OpenJK VR: the stream camera's screen (tr_vrcam.cpp): the image "*vrcam" is
+// its last picture (the engine's texture, as GL_Bind binds it)
+extern image_t	*tr_vrCamImage;
+void		R_VR_CreateCamImages( void );
+const char	*R_VR_CamShaderText( void );
+GLuint		R_VR_CamTexnum( const image_t *image );
 // OpenJK VR: the AT-ST cockpit, built in (tr_vratst.cpp)
 qboolean	R_VR_AtstModel( const char *name, void **buffer );
 void		R_VR_CreateAtstImages( void );

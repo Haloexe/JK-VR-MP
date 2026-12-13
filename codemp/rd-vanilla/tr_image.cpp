@@ -1424,6 +1424,7 @@ void R_CreateBuiltinImages( void ) {
 	// the AT-ST cockpit's pictures (tr_vratst.cpp)
 	R_VR_CreateSaberImages();
 	R_VR_CreateAtstImages();
+	R_VR_CreateCamImages();	// (the stream camera's screen: tr_vrcam.cpp)
 }
 
 

@@ -2522,6 +2522,16 @@ static float CG_VRB_BodyYaw( const vrClientState_t *vr ) {
 	return vrb.worldYaw;
 }
 
+// Where your VR body faces this frame (its yaw in the world), once it's been
+// worked out this frame (the stream camera's body cam: cg_vrcam.c).
+qboolean CG_VR_BodyFacing( float *yaw ) {
+	if ( !vrbSelf.yawTime || vrbSelf.yawTime != cg.time ) {
+		return qfalse;
+	}
+	*yaw = vrbSelf.worldYaw;
+	return qtrue;
+}
+
 // (The game turns the body from its skeleton as animated - its "Motion" bone,
 // under the pelvis: it does so before the body bends again, CG_VRB_Bend.)
 qboolean CG_VR_BodyAngles( centity_t *cent, vec3_t angles ) {
@@ -7098,18 +7108,26 @@ void CG_VR_BodyPose( centity_t *cent, refEntity_t *legs ) {
 	vrb.bodyCent = cent;
 	vrb.bodyTime = cg.time;
 
-	// your eyes are the camera: no head in the way
+	// your eyes are the camera: no head in the way - but the stream camera's
+	// view (cg_vrcam.c) is of you from outside: your head on (unless it was
+	// cut off for real)
 	if ( CG_VRB_HeadSurface( cent->ghoul2, vrb.headSurf, sizeof( vrb.headSurf ) ) ) {
-		trap->G2API_SetSurfaceOnOff( cent->ghoul2, vrb.headSurf, VRB_TURN_OFF );
+		if ( !cg.vrCamPass ) {
+			trap->G2API_SetSurfaceOnOff( cent->ghoul2, vrb.headSurf, VRB_TURN_OFF );
+		} else if ( !( cent->torsoBolt & VRB_HEAD_BIT ) ) {
+			trap->G2API_SetSurfaceOnOff( cent->ghoul2, vrb.headSurf, 0 );
+		}
 		vrb.headG2 = cent->ghoul2;
 	}
 
 	// The gun you see is the one at your controller (cg_weapons.c), not the
 	// copy bolted to the body's hand. A saber stays on the body: it is
-	// drawn in the body's hand, which is on your controller.
+	// drawn in the body's hand, which is on your controller. (The stream
+	// camera's view has the copy in the body's hand: the one at your
+	// controller is your eyes' alone - RF_FIRST_PERSON.)
 	if ( trap->ext.VR_G2SetModelHidden ) {
 		if ( cent->currentState.weapon != WP_SABER && cg_vrBodyDebug.integer != 3 ) {
-			if ( trap->ext.VR_G2SetModelHidden( cent->ghoul2, 1, qtrue ) ) {
+			if ( trap->ext.VR_G2SetModelHidden( cent->ghoul2, 1, cg.vrCamPass ? qfalse : qtrue ) ) {
 				vrb.weaponG2 = cent->ghoul2;
 			}
 		} else if ( vrb.weaponG2 == cent->ghoul2 ) {
@@ -7882,10 +7900,11 @@ void CG_VR_BodyEndFrame( void ) {
 	CG_VR_SaberDropFrame( vr );	// (your saber down: where a hand takes it up or calls it - cg_vrsaberdrop.c)
 	CG_VR_WalkerFrame( vr );	// (an AT-ST's cockpit: its yoke, what's drawn of it - cg_vrwalker.c)
 	CG_VR_RideFrame( vr );		// (a swoop's seat: its bars, your hands on them - cg_vrride.c)
+	CG_VRC_Frame( vr );			// (the stream camera: a hand on the handheld one, its view, the engine told - cg_vrcam.c)
 	if ( CG_VR_Engine() && trap->ext.VR_SetGrabZones ) {
 		trap->ext.VR_SetGrabZones( ( ( vr && vrb.twoHandTime == cg.time ) ? vrb.grabZones : 0 ) | CG_VRH_Zones() | CG_VR_GunZones() |
 			CG_VR_WallZones() | CG_VR_WallCatch() | CG_VR_SaberDropZones() | CG_VR_WalkerZones() | CG_VR_RideZones() |
-			( ( CG_VRH_GripHolds() || CG_VR_RideHolding() ) ? VR_GRAB_HOLDS : 0 ) );
+			CG_VRC_Zones() | ( ( CG_VRH_GripHolds() || CG_VR_RideHolding() || CG_VRC_Holding() ) ? VR_GRAB_HOLDS : 0 ) );
 	}
 	// (holsters: the rules your commands go by, and their markers - cg_vrholster.c)
 	CG_VRH_SayButtons();

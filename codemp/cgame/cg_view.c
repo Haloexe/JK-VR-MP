@@ -1880,7 +1880,7 @@ void CG_DrawSkyBoxPortal(const char *cstr)
 	{ //ok, we want to orient the sky refdef vieworg based on the normal vieworg's relation to the ori pos
 		vec3_t dif;
 
-		VectorSubtract(backuprefdef.vieworg, cg_skyOriPos, dif);
+		VectorSubtract(CG_VRC_ViewFrom(backuprefdef.vieworg), cg_skyOriPos, dif);	// (OpenJK VR: the stream camera's view, from it)
 		VectorScale(dif, cg_skyOriScale, dif);
 		VectorAdd(cg.refdef.vieworg, dif, cg.refdef.vieworg);
 	}
@@ -1892,6 +1892,7 @@ void CG_DrawSkyBoxPortal(const char *cstr)
 	}
 
 	// draw the skybox
+	CG_VRC_SkyView( &cg.refdef );	// (OpenJK VR: the stream camera's view: looking its way - cg_vrcam.c)
 	trap->R_RenderScene( &cg.refdef );
 
 	cg.refdef = backuprefdef;
@@ -2510,6 +2511,20 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	if ( CG_VRW_Pass() ) {
 		return;	// OpenJK VR: the frame drawn once more for the HUD on your wrist - the status alone, drawn (cg_vrwrist.c)
 	}
+	if ( CG_VRC_Pass() ) {
+		// OpenJK VR: the frame drawn once more for the stream camera's view
+		// (cg_vrcam.c) - as the second eye's, the same moment: from the
+		// camera, nothing over it
+		const int frametime = cg.frametime;
+		cg.secondEye = qtrue;
+		cg.vrCamPass = qtrue;
+		cg.frametime = 0;
+		CG_DrawActiveFrameEye( serverTime, STEREO_RIGHT, demoPlayback );
+		cg.frametime = frametime;
+		cg.vrCamPass = qfalse;
+		cg.secondEye = qfalse;
+		return;
+	}
 	if ( stereoView == STEREO_RIGHT ) {
 		const int frametime = cg.frametime;
 		cg.secondEye = qtrue;
@@ -2771,7 +2786,7 @@ static void CG_DrawActiveFrameEye( int serverTime, stereoFrame_t stereoView, qbo
 	CG_CalcScreenEffects();
 
 	// first person blend blobs, done after AnglesToAxis
-	if ( !cg.renderingThirdPerson && cg.predictedPlayerState.pm_type != PM_SPECTATOR ) {
+	if ( !cg.renderingThirdPerson && cg.predictedPlayerState.pm_type != PM_SPECTATOR && !cg.vrCamPass ) {	// (OpenJK VR: not the stream camera's)
 		CG_DamageBlendBlob();
 	}
 
@@ -2881,7 +2896,9 @@ static void CG_DrawActiveFrameEye( int serverTime, stereoFrame_t stereoView, qbo
 	// actually issue the rendering calls
 	CG_DrawActive( stereoView );
 
-	CG_DrawAutoMap();
+	if ( !cg.vrCamPass ) {	// (OpenJK VR: nothing over the stream camera's view)
+		CG_DrawAutoMap();
+	}
 
 	if ( cg_stats.integer ) {
 		trap->Print( "cg.clientFrame:%i\n", cg.clientFrame );

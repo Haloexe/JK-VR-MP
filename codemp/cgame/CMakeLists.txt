@@ -94,6 +94,7 @@ set(MPCGameCgameFiles
 	"${MPDir}/cgame/cg_vrwalker.c"
 	"${MPDir}/cgame/cg_vrride.c"
 	"${MPDir}/cgame/cg_vrsaberdrop.c"
+	"${MPDir}/cgame/cg_vrcam.c"
 	"${MPDir}/cgame/cg_vrwrist.c"
 	"${MPDir}/cgame/cg_vrholster.c"
 	"${MPDir}/cgame/cg_vrduel.c"

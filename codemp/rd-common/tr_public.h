@@ -35,9 +35,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // G2API_SetModelNoRender and G2API_SetBoneVRTransform (1011), then Anchor2D
 // and Aspect2D (1012), then the VR render state the HUD on your wrist's
 // members (1013: wristPass...), then the cockpit's screens (1014:
-// cockpitScreens), so a VR renderer must not be paired with a stock engine or
-// an older VR engine (or vice versa).
-#define	REF_API_VERSION 1014
+// cockpitScreens), then the stream camera's view (1015: camPass...), so a VR
+// renderer must not be paired with a stock engine or an older VR engine (or
+// vice versa).
+#define	REF_API_VERSION 1015
 
 //
 // these are the functions exported by the refresh module

@@ -320,6 +320,7 @@ static consoleCommand_t	commands[] = {
 	{ "testgun",					CG_TestGun_f },
 	{ "testmodel",					CG_TestModel_f },
 	{ "viewpos",					CG_Viewpos_f },
+	{ "vrcam",						CG_VRC_Command_f },	// OpenJK VR: the stream camera (cg_vrcam.c)
 	{ "weapnext",					CG_NextWeapon_f },
 	{ "weapon",						CG_Weapon_f },
 	{ "weaponclean",				CG_WeaponClean_f },

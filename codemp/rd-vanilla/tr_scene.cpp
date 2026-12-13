@@ -457,6 +457,26 @@ static void R_VR_ApplyEye( const vrRenderState_t *vrs, trRefdef_t *rd ) {
 	rd->height = glConfig.vidHeight;
 }
 
+// The stream camera's view (vrRenderState_t.camPass): the cgame's camera as it
+// is - no eye put in - its fov_x, into the strip the engine says (fov_y from
+// its shape).
+static void R_VR_CamView( const vrRenderState_t *vrs, trRefdef_t *rd ) {
+	const float aspect = (float)vrs->camW / (float)( vrs->camH > 0 ? vrs->camH : 1 );
+	float fx = rd->fov_x;
+
+	if ( fx < 1.0f ) {
+		fx = 1.0f;
+	} else if ( fx > 170.0f ) {
+		fx = 170.0f;
+	}
+	rd->fov_x = fx;
+	rd->fov_y = 2.0f * RAD2DEG( atanf( tanf( DEG2RAD( fx * 0.5f ) ) / aspect ) );
+	rd->x = vrs->camX;
+	rd->y = vrs->camY;
+	rd->width = vrs->camW;
+	rd->height = vrs->camH;
+}
+
 // 3D models drawn as part of the HUD follow the 2D layer into the HUD rect.
 static void R_VR_MapHudRect( const vrRenderState_t *vrs, trRefdef_t *rd ) {
 	const int eye = vrs->eye;
@@ -509,7 +529,12 @@ void RE_RenderScene( const refdef_t *fd ) {
 	tr.refdef.vrProjection = qfalse;
 	{
 		const vrRenderState_t *vrs = R_VRState();
-		if ( vrs && !vrs->screenLayer ) {
+		if ( vrs && vrs->camPass ) {
+			if ( fd->rdflags & RDF_NOWORLDMODEL ) {
+				return;	// (the stream camera's view: no 3D on the 2D - the cgame draws none)
+			}
+			R_VR_CamView( vrs, &tr.refdef );
+		} else if ( vrs && !vrs->screenLayer ) {
 			if ( fd->rdflags & RDF_NOWORLDMODEL ) {
 				R_VR_MapHudRect( vrs, &tr.refdef );
 			} else {
@@ -623,6 +648,10 @@ void RE_RenderScene( const refdef_t *fd ) {
 	parms.viewportWidth = tr.refdef.width;
 	parms.viewportHeight = tr.refdef.height;
 	parms.isPortal = qfalse;
+	{
+		const vrRenderState_t *vrs = R_VRState();
+		parms.vrOutside = ( vrs && vrs->camPass ) ? qtrue : qfalse;	// (OpenJK VR: the stream camera's - R_VROutside)
+	}
 
 	parms.fovX = tr.refdef.fov_x;
 	parms.fovY = tr.refdef.fov_y;

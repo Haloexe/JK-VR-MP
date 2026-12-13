@@ -1,0 +1,547 @@
+//----------------------------------------------------------------------------------------------
+//
+//	OpenJK VR: THE STREAM CAMERA
+//
+//	The Camera menu (vr_cam): the stream camera's settings - what the PC's window shows, to
+//	record or stream (cgame/cg_vrcam.c). Opened from the wheel's Camera ring (Camera menu) or
+//	the console (vrcam menu); read in with the others (ui_vrcam.c). Its settings are the
+//	game's cvars (cg_vrCam...), as they are.
+//
+//----------------------------------------------------------------------------------------------
+{
+	menuDef
+	{
+		name                "vr_cam"
+		visible             0
+		fullScreen          0
+		rect                120 40 400 400
+		focusColor          1 1 1 1
+		descX               320
+		descY               380
+		descScale           0.8
+		descColor           1 .682 0 .8
+		descAlignment       ITEM_ALIGN_CENTER
+
+		onESC
+		{
+			play			"sound/interface/esc.wav" ;
+			uiScript		vrCam close
+		}
+
+		// the backdrop
+		itemDef
+		{
+			name            vcam_back
+			group           none
+			style           WINDOW_STYLE_SHADER
+			rect            0 0 400 400
+			background      "gfx/menus/menu_box_ingame"
+			forecolor       1 1 1 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_back2
+			group           none
+			style           WINDOW_STYLE_FILLED
+			rect            4 4 392 392
+			backcolor       0 0 .06 .55
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_title
+			group           none
+			style           WINDOW_STYLE_EMPTY
+			rect            0 6 400 24
+			text            "STREAM CAMERA"
+			font            3
+			textscale       0.9
+			textalign       ITEM_ALIGN_CENTER
+			textalignx      200
+			textaligny      0
+			forecolor       .549 .854 1 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_what
+			group           none
+			style           WINDOW_STYLE_EMPTY
+			rect            0 30 400 16
+			text            "What the PC's window shows - to record or stream"
+			font            2
+			textscale       0.7
+			textalign       ITEM_ALIGN_CENTER
+			textalignx      200
+			textaligny      0
+			forecolor       .85 .85 .9 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_mode
+			group           vcam_rows
+			type            ITEM_TYPE_MULTI
+			style           WINDOW_STYLE_FILLED
+			rect            20 56 360 18
+			text            "Camera:"
+			cvar            "cg_vrCam"
+			cvarFloatList
+			{
+				"Off (your view)" 0 "Handheld" 1 "Body cam" 2
+			}
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Handheld: one you hold and place. Body cam: rides with you"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_mode bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_mode bordercolor .35 .45 .8 .5
+			}
+		}
+
+		//------------------------------------------------------------------------------------------
+		// The handheld camera
+		//------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name            vcam_handhead
+			group           none
+			style           WINDOW_STYLE_EMPTY
+			rect            20 84 360 16
+			text            "HANDHELD"
+			font            2
+			textscale       0.75
+			textalign       ITEM_ALIGN_LEFT
+			textalignx      0
+			textaligny      0
+			forecolor       1 .682 0 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_fov
+			group           vcam_rows
+			type            ITEM_TYPE_SLIDER
+			style           WINDOW_STYLE_FILLED
+			rect            20 102 360 18
+			text            "Field of view:"
+			cvarfloat       "cg_vrCamFov" 65 30 110
+			showValue
+			valueStep       5
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "How wide it sees, in degrees across (less: zoomed in)"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_fov bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_fov bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_follow
+			group           vcam_rows
+			type            ITEM_TYPE_MULTI
+			style           WINDOW_STYLE_FILLED
+			rect            20 122 360 18
+			text            "Let go of:"
+			cvar            "cg_vrCamFollow"
+			cvarFloatList
+			{
+				"It stays put" 0 "It comes with you" 1
+			}
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Comes with you: it keeps its place round you as you move and turn"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_follow bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_follow bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_look
+			group           vcam_rows
+			type            ITEM_TYPE_YESNO
+			style           WINDOW_STYLE_FILLED
+			rect            20 142 360 18
+			text            "Look at me:"
+			cvar            "cg_vrCamLookAt"
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Let go of, it turns to keep you in its picture"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_look bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_look bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_here
+			group           vcam_rows
+			type            ITEM_TYPE_BUTTON
+			style           WINDOW_STYLE_FILLED
+			rect            170 163 140 18
+			text            "Bring it here"
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_CENTER
+			textalignx      70
+			textaligny      1
+			forecolor       1 .682 0 1
+			backcolor       0 0 .3 .7
+			border          1
+			bordercolor     .35 .45 .8 .9
+			visible         1
+			descText        "The handheld camera, out in front of you again"
+			action
+			{
+				play		"sound/interface/button1.wav" ;
+				exec		"vrcam here"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_here backcolor .2 .45 .85 .9
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_here backcolor 0 0 .3 .7
+			}
+		}
+
+		//------------------------------------------------------------------------------------------
+		// The body cam
+		//------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name            vcam_bodyhead
+			group           none
+			style           WINDOW_STYLE_EMPTY
+			rect            20 192 360 16
+			text            "BODY CAM"
+			font            2
+			textscale       0.75
+			textalign       ITEM_ALIGN_LEFT
+			textalignx      0
+			textaligny      0
+			forecolor       1 .682 0 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_mount
+			group           vcam_rows
+			type            ITEM_TYPE_MULTI
+			style           WINDOW_STYLE_FILLED
+			rect            20 210 360 18
+			text            "Where:"
+			cvar            "cg_vrBodyCam"
+			cvarFloatList
+			{
+				"Over your shoulder" 0 "Behind you" 1 "On your chest" 2 "Facing you" 3
+			}
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Where the body cam rides (the shoulder: your gun hand's)"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_mount bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_mount bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_dist
+			group           vcam_rows
+			type            ITEM_TYPE_SLIDER
+			style           WINDOW_STYLE_FILLED
+			rect            20 230 360 18
+			text            "Distance:"
+			cvarfloat       "cg_vrBodyCamDist" 1.5 0.5 4
+			showValue
+			valueStep       0.1
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "How far out it is, in metres (walls pull it in)"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_dist bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_dist bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_bodyfov
+			group           vcam_rows
+			type            ITEM_TYPE_SLIDER
+			style           WINDOW_STYLE_FILLED
+			rect            20 250 360 18
+			text            "Field of view:"
+			cvarfloat       "cg_vrBodyCamFov" 85 50 120
+			showValue
+			valueStep       5
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "How wide the body cam sees, in degrees across"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_bodyfov bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_bodyfov bordercolor .35 .45 .8 .5
+			}
+		}
+
+		//------------------------------------------------------------------------------------------
+		// Both
+		//------------------------------------------------------------------------------------------
+		itemDef
+		{
+			name            vcam_bothhead
+			group           none
+			style           WINDOW_STYLE_EMPTY
+			rect            20 278 360 16
+			text            "BOTH"
+			font            2
+			textscale       0.75
+			textalign       ITEM_ALIGN_LEFT
+			textalignx      0
+			textaligny      0
+			forecolor       1 .682 0 1
+			visible         1
+			decoration
+		}
+
+		itemDef
+		{
+			name            vcam_smooth
+			group           vcam_rows
+			type            ITEM_TYPE_SLIDER
+			style           WINDOW_STYLE_FILLED
+			rect            20 296 360 18
+			text            "Steadying:"
+			cvarfloat       "cg_vrCamSmooth" 0.5 0 1
+			showValue
+			valueStep       0.1
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "How much its view is steadied (0: not at all)"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_smooth bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_smooth bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_rate
+			group           vcam_rows
+			type            ITEM_TYPE_MULTI
+			style           WINDOW_STYLE_FILLED
+			rect            20 316 360 18
+			text            "Drawn:"
+			cvar            "cg_vrCamRate"
+			cvarFloatList
+			{
+				"Every frame" 1 "Every other frame" 2
+			}
+			font            2
+			textscale       0.8
+			textalign       ITEM_ALIGN_RIGHT
+			textalignx      150
+			textaligny      1
+			forecolor       1 1 1 1
+			backcolor       0 0 0 .4
+			border          1
+			bordercolor     .35 .45 .8 .5
+			visible         1
+			descText        "Every other frame is lighter on the PC (the window less smooth)"
+			action
+			{
+				play		"sound/interface/button1.wav"
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_rate bordercolor 1 .682 0 1
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_rate bordercolor .35 .45 .8 .5
+			}
+		}
+
+		itemDef
+		{
+			name            vcam_close
+			group           none
+			type            ITEM_TYPE_BUTTON
+			style           WINDOW_STYLE_FILLED
+			rect            140 366 120 24
+			text            "Close"
+			font            2
+			textscale       0.8
+			textstyle       3
+			textalign       ITEM_ALIGN_CENTER
+			textalignx      60
+			textaligny      1
+			forecolor       1 .682 0 1
+			backcolor       0 0 .3 .7
+			border          1
+			bordercolor     .35 .45 .8 .9
+			visible         1
+			action
+			{
+				play		"sound/interface/button1.wav" ;
+				uiScript	vrCam close
+			}
+			mouseEnter
+			{
+				setitemcolor	vcam_close backcolor .2 .45 .85 .9
+			}
+			mouseExit
+			{
+				setitemcolor	vcam_close backcolor 0 0 .3 .7
+			}
+		}
+	}
+}

@@ -96,6 +96,8 @@ void		UI_VRColor_Blade( int saber, vrBladeColor_t *out, int *stock );
 
 // ui_vrcomp.c: OpenJK VR - roleplay's Companions menu
 void		UI_VRComp_AddMenus( void );
+void		UI_VRCam_AddMenus( void );		// (the Camera menu: ui_vrcam.c)
+qboolean	UI_VRCam_Script( const char *name, char **args );
 void		UI_VRComp_Frame( void );
 void		UI_VRComp_Open( int from );
 int			UI_VRComp_FeederCount( int feeder );

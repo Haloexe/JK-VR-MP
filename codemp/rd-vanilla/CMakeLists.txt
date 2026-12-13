@@ -69,6 +69,7 @@ set(MPVanillaRendererFiles
 	"${MPDir}/rd-vanilla/tr_surfacesprites.cpp"
 	"${MPDir}/rd-vanilla/tr_vrsaber.cpp"
 	"${MPDir}/rd-vanilla/tr_vratst.cpp"
+	"${MPDir}/rd-vanilla/tr_vrcam.cpp"
 	"${MPDir}/rd-vanilla/tr_vratst_art.cpp"
 	"${MPDir}/rd-vanilla/tr_vratst_art.h"
 	"${MPDir}/rd-vanilla/tr_vratst_models.h"

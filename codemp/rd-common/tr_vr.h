@@ -74,4 +74,18 @@ typedef struct vrRenderState_s {
 	// says (qcommon/vr_public.h) - NULL out of one. The renderer draws them
 	// afresh (tr_vratst.cpp) as the frame begins, as they change.
 	const struct vrCockpitScreens_s	*cockpitScreens;
+
+	// The stream camera's view (the cgame's cg_vrcam.c): the frame drawn once
+	// more, for the desktop window, after the eyes' (active, offscreen, eye 1 -
+	// as the second eye's). Its scene is the cgame's refdef as it is - no eye
+	// put in, its own fov_x (fov_y from the strip's shape) - drawn into the
+	// strip camX, camY, camW, camH of the eye-sized picture (eye-buffer pixels,
+	// origin top-left); what's only for your eyes isn't in it, what's only for
+	// mirrors is (RF_FIRST_PERSON, RF_THIRD_PERSON: you, seen from outside).
+	// No 2D layer (the cgame draws none).
+	qboolean	camPass;
+	int			camX, camY, camW, camH;
+	// Its last picture (a GL texture name, 0: none yet): what the image "*vrcam"
+	// shows (the camera's own screen, tr_vrcam.cpp).
+	unsigned int	camTexture;
 } vrRenderState_t;

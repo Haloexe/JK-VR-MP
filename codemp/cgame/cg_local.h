@@ -811,6 +811,8 @@ typedef struct cg_s {
 	qboolean	renderingThirdPerson;		// during deaths, chasecams, etc
 	qboolean	secondEye;				// OpenJK VR: drawing the right eye of a stereo frame - the
 										// same moment as the left: nothing moves on (cg.frametime 0)
+	qboolean	vrCamPass;				// OpenJK VR: drawing the stream camera's view (cg_vrcam.c) - as the
+										// second eye (secondEye too), from the camera, nothing over it
 
 	// prediction state
 	qboolean	hyperspace;				// true if prediction has hit a trigger_teleport
@@ -2052,6 +2054,21 @@ qboolean	CG_VRH_HandEmpty( int hand );
 void		CG_VRH_SaberToHand( int hand, float hilt, float sign );
 void		CG_VRH_LetGoSaber( int hand, int saberNum );
 qboolean	CG_VRH_SaberFrame( int saberNum, vec3_t ownDir, vec3_t ownFace, float *lo, float *hi );
+// cg_vrcam.c (OpenJK VR: the stream camera - its view in the desktop window)
+enum { VRC_DO_CYCLE, VRC_DO_HAND, VRC_DO_HERE, VRC_DO_BODY, VRC_DO_OFF, VRC_DO_LOOK, VRC_DO_FOLLOW, VRC_DO_MENU };
+void		CG_VRC_Init( void );
+qboolean	CG_VRC_Pass( void );
+void		CG_VRC_Frame( const vrClientState_t *vr );
+int			CG_VRC_Zones( void );
+qboolean	CG_VRC_Holding( void );
+void		CG_VRC_RenderView( void );
+const float	*CG_VRC_ViewFrom( const float *eyes );
+void		CG_VRC_SkyView( refdef_t *rd );
+void		CG_VRC_Do( int what );
+const char	*CG_VRC_Label( int what );
+const char	*CG_VRC_Why( int what );
+void		CG_VRC_Command_f( void );
+qboolean	CG_VR_BodyFacing( float *yaw );	// (cg_vrbody.c: where your VR body faces this frame)
 // cg_vrsaberdrop.c (OpenJK VR: your saber let go of - dropped, taken up again, called)
 qboolean	CG_VR_SaberDropServed( void );
 qboolean	CG_VR_SaberAway( void );

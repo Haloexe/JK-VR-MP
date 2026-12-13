@@ -200,7 +200,7 @@ void CG_VR_AddAimDot( void ) {
 	vec3_t eye, start, fwd, end, grip, muzzle, barrel;
 	float dist;
 
-	if ( !CG_VR_HandAim() || !cg_drawCrosshair.integer || !cg_vrAimDot.integer ) {
+	if ( !CG_VR_HandAim() || !cg_drawCrosshair.integer || !cg_vrAimDot.integer || cg.vrCamPass ) {	// (your eyes' alone: not the stream camera's)
 		return;
 	}
 

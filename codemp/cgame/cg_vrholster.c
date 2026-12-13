@@ -786,6 +786,10 @@ static void CG_VRH_Ring( const vec3_t p, const vec3_t n, float r, float alpha ) 
 	const int segs = 20;
 	const float w = 0.12f;
 
+	if ( cg.vrCamPass ) {
+		return;	// (your eyes' alone: not in the stream camera's view, cg_vrcam.c)
+	}
+
 	PerpendicularVector( a, n );
 	CrossProduct( n, a, b );
 	for ( i = 0; i < segs; i++ ) {

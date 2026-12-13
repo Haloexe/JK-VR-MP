@@ -808,6 +808,11 @@ typedef struct cgameImport_s {
 		// wall grip (BUTTON_VR_WALLGRIP) carries it in its moves (VR_CLIMB_*).
 		// Call every frame, with VR_SetCmdButtons; NULL, you don't.
 		void			(*VR_SetClimb)							( const vrClimb_t *climb );
+		// OpenJK VR: the stream camera (VR_CAM_*: its picture in the desktop
+		// window, drawn afresh this frame - the frame drawn once more for its
+		// view, vrClientState_t.camPass). Call every frame; 0, or unsaid
+		// lately, there's none.
+		void			(*VR_SetCamera)							( int how );
 	} ext;
 } cgameImport_t;
 

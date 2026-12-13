@@ -2574,6 +2574,7 @@ Ghoul2 Insert End
 	CG_VR_WalkerInit();	// OpenJK VR: an AT-ST's cockpit (cg_vrwalker.c)
 	CG_VR_RideInit();	// OpenJK VR: a swoop's seat (cg_vrride.c)
 	CG_VR_SaberDropInit();	// OpenJK VR: your saber let go of (cg_vrsaberdrop.c)
+	CG_VRC_Init();	// OpenJK VR: the stream camera (cg_vrcam.c)
 	CG_VR_Init();	// OpenJK VR: your game's word on shots from your gun's barrel (cg_vr.c)
 
 	cg.renderingThirdPerson = cg_thirdPerson.integer;

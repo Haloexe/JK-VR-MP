@@ -279,6 +279,7 @@ typedef void	(APIENTRY *vrCopyImageSubData_t)( GLuint srcName, GLenum srcTarget,
 										GLuint dstName, GLenum dstTarget, GLint dstLevel, GLint dstX, GLint dstY, GLint dstZ,
 										GLsizei width, GLsizei height, GLsizei depth );
 typedef void	(APIENTRY *vrActiveTexture_t)( GLenum texture );
+typedef void	(APIENTRY *vrGenerateMipmap_t)( GLenum target );
 
 static vrGenFramebuffers_t			vglGenFramebuffers;
 static vrDeleteFramebuffers_t		vglDeleteFramebuffers;
@@ -293,6 +294,7 @@ static vrCheckFramebufferStatus_t	vglCheckFramebufferStatus;
 static vrBlitFramebuffer_t			vglBlitFramebuffer;
 static vrCopyImageSubData_t			vglCopyImageSubData;	// optional (GL 4.3 / ARB_copy_image)
 static vrActiveTexture_t			vglActiveTexture;		// optional (GL 1.3; without it, one texture unit)
+static vrGenerateMipmap_t			vglGenerateMipmap;		// optional (GL 3.0 / ARB_framebuffer_object: the stream camera's screen, smaller)
 
 // What the driver has that the renderer may leave on (VR_DrawComfort turns it
 // off while it draws; asked once a session has its context, VR_ComfortGL).
@@ -318,6 +320,10 @@ static qboolean VR_LoadGL( void ) {
 	vglActiveTexture = (vrActiveTexture_t)SDL_GL_GetProcAddress( "glActiveTexture" );
 	if ( !vglActiveTexture ) {
 		vglActiveTexture = (vrActiveTexture_t)SDL_GL_GetProcAddress( "glActiveTextureARB" );
+	}
+	vglGenerateMipmap = (vrGenerateMipmap_t)SDL_GL_GetProcAddress( "glGenerateMipmap" );
+	if ( !vglGenerateMipmap ) {
+		vglGenerateMipmap = (vrGenerateMipmap_t)SDL_GL_GetProcAddress( "glGenerateMipmapEXT" );
 	}
 	vrGLAsked = qfalse;	// (asked again of this context)
 	return qtrue;
@@ -709,6 +715,16 @@ typedef struct vrState_s {
 	int						cockpitUseTap;	// ...and Use pressed for it since (0: not yet)
 	vrCockpitScreens_t		screens;		// what its screens show (VR_SetCockpitScreens: the cgame's word, every frame)...
 	int						screensTime;	// ...as of this cls.realtime (0: it said nothing)
+
+	// the stream camera (VR_SetCamera: the cgame's word, every frame - its
+	// view drawn once the eyes' pictures are in the headset, VR_DrawCamera)
+	int						camHow;			// VR_CAM_* as it said last...
+	int						camSaidTime;	// ...as of this cls.realtime
+	vrTarget_t				camTarget;		// its picture: as big as an eye's (made the first time it's wanted)...
+	qboolean				camReady;		// ...made...
+	qboolean				camFailed;		// ...or it couldn't be (not tried again till the targets are made afresh)
+	qboolean				camDrawn;		// a picture of it drawn there (since it was made)...
+	int						camX, camY, camW, camH;	// ...in this strip (eye-buffer pixels, origin top-left)
 } vrState_t;
 
 static vrState_t		vr;
@@ -1208,6 +1224,9 @@ static void VR_DestroyTargets( void ) {
 	}
 	VR_DestroyTarget( &vr.wristTarget );
 	vr.wristReady = qfalse;
+	VR_DestroyTarget( &vr.camTarget );
+	vr.camReady = vr.camFailed = vr.camDrawn = qfalse;
+	vrRender.camTexture = 0;
 	vr.targetsReady = qfalse;
 }
 
@@ -4855,6 +4874,8 @@ void VR_SetEyeDrop( float drop, int flags ) {
 	}
 }
 
+static void VR_CameraState( void );	// (the stream camera: below)
+
 static void VR_UpdateTracking( void ) {
 	const XrTime t = vr.frameState.predictedDisplayTime;
 
@@ -5023,6 +5044,7 @@ static void VR_UpdateTracking( void ) {
 	vrClient.cockpitYaw = vr.cockpitRef;
 	vrRender.cockpitScreens = ( vr.inCockpit && vr.screensTime && cls.realtime - vr.screensTime >= 0 &&
 		cls.realtime - vr.screensTime <= VR_COCKPIT_FRESH ) ? &vr.screens : NULL;
+	VR_CameraState();
 	VectorCopy( headAxis[0], vrClient.headAxis[0] );
 	VectorCopy( headAxis[1], vrClient.headAxis[1] );
 	VectorCopy( headAxis[2], vrClient.headAxis[2] );
@@ -5605,6 +5627,178 @@ static void VR_Mirror( qboolean crop, qboolean force ) {
 	}
 }
 
+/*
+================================================================================
+
+The stream camera (the cgame's cg_vrcam.c): its view, for the desktop window
+
+The cgame says every frame whether there's one (VR_SetCamera: VR_CAM_SHOW) and
+whether its view's to be drawn afresh this frame (VR_CAM_DRAW). Once the eyes'
+pictures are in the headset (VR_EndFrame - so it doesn't hold them up), the
+frame is drawn once more for it (VR_DrawCamera): the cgame draws its view
+(vrClientState_t.camPass) into a picture of its own, as big as an eye's, in the
+strip of it that's the desktop window's shape - and the window shows that
+strip, filling it (VR_MirrorCamera), Desktop View on or off. The picture's
+also the renderer's image "*vrcam" (vrRenderState_t.camTexture): the camera's
+own screen in the headset, a frame behind.
+
+================================================================================
+*/
+
+#define VR_CAM_FRESH		200		// ms: the cgame's word on it lasts this long (unsaid longer, there's none)
+
+void VR_SetCamera( int how ) {
+	vr.camHow = how;
+	vr.camSaidTime = cls.realtime;
+}
+
+// What the cgame says of it lately (VR_CAM_*; 0: none) - in a game.
+static int VR_CameraHow( void ) {
+	if ( !vr.camHow || cls.state != CA_ACTIVE || !cls.cgameStarted || cls.realtime - vr.camSaidTime < 0 ||
+		cls.realtime - vr.camSaidTime > VR_CAM_FRESH ) {
+		return 0;
+	}
+	return vr.camHow;
+}
+
+// The desktop window's shape (its width over its height).
+static float VR_WindowAspect( void ) {
+	int ww = 0, wh = 0;
+
+	SDL_GL_GetDrawableSize( SDL_GL_GetCurrentWindow(), &ww, &wh );
+	return ( ww > 0 && wh > 0 ) ? (float)ww / (float)wh : 16.0f / 9.0f;
+}
+
+// What the cgame and the renderer know of it this frame: the window's shape,
+// and its last picture - the strip of it as texture coordinates (t from the
+// picture's bottom: its rows as drawn), its texture.
+static void VR_CameraState( void ) {
+	vrClient.camAspect = VR_WindowAspect();
+	vrClient.camPictured = ( vr.camReady && vr.camDrawn && vr.width > 0 && vr.height > 0 ) ? qtrue : qfalse;
+	if ( vrClient.camPictured ) {
+		const int bottom = vr.height - ( vr.camY + vr.camH );
+		vrClient.camTex[0] = (float)vr.camX / (float)vr.width;
+		vrClient.camTex[1] = (float)bottom / (float)vr.height;
+		vrClient.camTex[2] = (float)( vr.camX + vr.camW ) / (float)vr.width;
+		vrClient.camTex[3] = (float)( bottom + vr.camH ) / (float)vr.height;
+	}
+	vrRender.camTexture = vrClient.camPictured ? vr.camTarget.color : 0;
+}
+
+// The strip of an eye-sized picture the view goes in: the window's shape, as
+// wide as the window (no wider than the picture; a window taller than it: as
+// tall as it) - in its bottom left corner (GL's 0, 0: the renderer's glow is
+// blurred from there).
+static void VR_CameraStrip( int ww, int wh, int *x, int *y, int *w, int *h ) {
+	const float aspect = ( ww > 0 && wh > 0 ) ? (float)ww / (float)wh : 16.0f / 9.0f;
+
+	*w = ( ww > 0 ) ? Com_Clampi( Q_min( 320, vr.width ), vr.width, ww ) : vr.width;
+	*h = (int)( *w / aspect + 0.5f );
+	if ( *h > vr.height ) {
+		*h = vr.height;
+		*w = (int)( vr.height * aspect + 0.5f );
+	}
+	*w = Com_Clampi( 1, vr.width, *w );
+	*h = Com_Clampi( 1, vr.height, *h );
+	*x = 0;
+	*y = vr.height - *h;	// (origin top-left: its bottom at the picture's)
+}
+
+static void VR_CameraPassDone( void ) {
+	vrClient.camPass = qfalse;
+	vrRender.camPass = qfalse;
+	vrRender.active = qfalse;
+	vrRender.offscreen = qfalse;
+	vr.inUpdateScreen = qfalse;
+	VR_UnbindTarget();
+}
+
+// The frame drawn once more, for its view: the cgame draws it (its camPass,
+// as the second eye's - nothing moves on) into its picture.
+static void VR_DrawCamera( void ) {
+	if ( !cls.cgameStarted || vr.camFailed || vr.width <= 0 || vr.height <= 0 ) {
+		return;
+	}
+	if ( !vr.camReady ) {
+		if ( !VR_CreateTarget( &vr.camTarget, vr.width, vr.height ) ) {
+			VR_DestroyTarget( &vr.camTarget );
+			vr.camFailed = qtrue;	// (not tried each frame: the window shows the left eye's view)
+			Com_Printf( S_COLOR_YELLOW "VR: the stream camera's picture couldn't be made: the window shows your view\n" );
+			return;
+		}
+		vr.camReady = qtrue;
+		vr.camDrawn = qfalse;
+	}
+	{
+		int ww = 0, wh = 0;
+		SDL_GL_GetDrawableSize( SDL_GL_GetCurrentWindow(), &ww, &wh );
+		VR_CameraStrip( ww, wh, &vr.camX, &vr.camY, &vr.camW, &vr.camH );
+	}
+
+	VR_BindClear( &vr.camTarget, vr.width, vr.height, 1.0f );
+	vrRender.active = qtrue;
+	vrRender.offscreen = qtrue;
+	vrRender.screenLayer = qfalse;
+	vrRender.wristPass = qfalse;
+	vrRender.eye = 1;	// (as the second eye's: nothing the renderer does for the first eye alone)
+	vrRender.camPass = qtrue;
+	vrRender.camX = vr.camX;
+	vrRender.camY = vr.camY;
+	vrRender.camW = vr.camW;
+	vrRender.camH = vr.camH;
+	vrClient.camPass = qtrue;
+	vrClient.wristPass = qfalse;
+	vr.inUpdateScreen = qtrue;
+	try {
+		re->BeginFrame( STEREO_CENTER );
+		CL_CGameRendering( STEREO_CENTER );
+		re->EndFrame( NULL, NULL );
+	} catch ( ... ) {
+		VR_CameraPassDone();
+		throw;
+	}
+	VR_CameraPassDone();
+
+	// its mipmaps, for its screen in the headset (smaller there: no shimmer)
+	if ( vglGenerateMipmap ) {
+		glPushAttrib( GL_TEXTURE_BIT );	// (the renderer's bindings, as they were)
+		glBindTexture( GL_TEXTURE_2D, vr.camTarget.color );
+		vglGenerateMipmap( GL_TEXTURE_2D );
+		glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR );
+		glPopAttrib();
+	}
+	vr.camDrawn = qtrue;
+}
+
+// Its picture in the desktop window: the strip drawn last, filling it (none
+// yet: the left eye's view, as without it).
+static void VR_MirrorCamera( void ) {
+	if ( !vr.camReady || !vr.camDrawn ) {
+		VR_Mirror( qtrue, qtrue );
+		return;
+	}
+
+	int ww = 0, wh = 0;
+	SDL_GL_GetDrawableSize( SDL_GL_GetCurrentWindow(), &ww, &wh );
+	if ( ww <= 0 || wh <= 0 ) {
+		return;
+	}
+	const int bottom = vr.height - ( vr.camY + vr.camH );	// (GL's rows: from the bottom)
+	const GLboolean scissor = glIsEnabled( GL_SCISSOR_TEST );
+	glDisable( GL_SCISSOR_TEST );
+	glDisable( VR_GL_FRAMEBUFFER_SRGB );
+
+	vglBindFramebuffer( VR_GL_FRAMEBUFFER, 0 );
+	glViewport( 0, 0, ww, wh );
+	vglBindFramebuffer( VR_GL_READ_FRAMEBUFFER, vr.camTarget.fbo );
+	vglBlitFramebuffer( vr.camX, bottom, vr.camX + vr.camW, bottom + vr.camH, 0, 0, ww, wh, GL_COLOR_BUFFER_BIT, GL_LINEAR );
+	vglBindFramebuffer( VR_GL_FRAMEBUFFER, 0 );
+
+	if ( scissor ) {
+		glEnable( GL_SCISSOR_TEST );
+	}
+}
+
 static float VR_MenuDistance( void ) {
 	return Com_Clamp( 0.5f, 20.0f, vr_menuDistance->value );
 }
@@ -6022,6 +6216,7 @@ qboolean VR_UpdateScreen( void ) {
 	const qboolean screenLayer = VR_UseScreenLayer();
 	int layer = 0;
 	qboolean wrist = qfalse;
+	int cam = 0;	// (the stream camera, as the cgame said in drawing the left eye: VR_CAM_*)
 
 	if ( drawVR ) {
 		if ( screenLayer && !vr.lastScreenLayer ) {
@@ -6072,7 +6267,10 @@ qboolean VR_UpdateScreen( void ) {
 			if ( vr.snapTurn == VR_SNAP_TURN_TAKEN ) {
 				vr.snapTurn = VR_SNAP_TURN_DRAWN;	// (Snap Fade's turn drawn, black: it can lighten)
 			}
-			VR_Mirror( qtrue, qfalse );
+			cam = VR_CameraHow();
+			if ( !( cam & VR_CAM_SHOW ) ) {
+				VR_Mirror( qtrue, qfalse );
+			}	// (else the camera's picture, once the eyes' are in the headset: below)
 			layer = copied ? 1 : 0;
 		} else {
 			// Menus/console/loading (shown on a floating screen), or the
@@ -6101,7 +6299,16 @@ qboolean VR_UpdateScreen( void ) {
 
 	VR_EndFrame( layer );
 
-	if ( vr_mirror->integer || !drawVR ) {
+	if ( cam & VR_CAM_SHOW ) {
+		// the stream camera: its view drawn afresh (unless it's said to wait
+		// a frame), and in the window
+		if ( cam & VR_CAM_DRAW ) {
+			VR_DrawCamera();
+		}
+		VR_MirrorCamera();
+	}
+
+	if ( vr_mirror->integer || !drawVR || ( cam & VR_CAM_SHOW ) ) {
 		// vsync on the mirror would cap the headset at the monitor's rate
 		if ( drawVR && Cvar_VariableIntegerValue( "r_swapInterval" ) ) {
 			Cvar_Set( "r_swapInterval", "0" );
@@ -6371,6 +6578,7 @@ void VR_SetCockpit( const vrCockpit_t *cockpit ) {}
 void VR_SetCockpitScreens( const vrCockpitScreens_t *screens ) {}
 void VR_SetCmdButtons( int buttons ) {}
 void VR_SetClimb( const vrClimb_t *climb ) {}
+void VR_SetCamera( int how ) {}
 void VR_SetEyeDrop( float drop, int flags ) {}
 void VR_SetGunHold( int hand, int how, float boreLeft, float boreUp ) {}
 void VR_SetWristHud( float top, float bottom ) {}

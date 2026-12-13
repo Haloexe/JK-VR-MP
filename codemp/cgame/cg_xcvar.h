@@ -155,6 +155,15 @@ XCVAR_DEF( cg_vrBodyBend,						"1",					NULL,					CVAR_ARCHIVE )
 XCVAR_DEF( cg_vrBodyDebug,						"0",					NULL,					CVAR_NONE )
 XCVAR_DEF( cg_vrBodyTwist,						"45",					NULL,					CVAR_ARCHIVE )
 XCVAR_DEF( cg_vrBodyWrist,						"1",					NULL,					CVAR_ARCHIVE )
+XCVAR_DEF( cg_vrCam,							"0",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the stream camera - the desktop window shows it (cg_vrcam.c): 1 handheld, 2 the body cam; 0 your view
+XCVAR_DEF( cg_vrCamFollow,						"0",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the handheld camera, let go of, stays where it is round you as you move (1) or in the world (0)
+XCVAR_DEF( cg_vrCamFov,							"65",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the handheld camera's field of view, across (degrees)
+XCVAR_DEF( cg_vrCamLookAt,						"0",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the handheld camera, let go of, keeps turning to keep you in its picture
+XCVAR_DEF( cg_vrCamRate,						"1",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the stream camera drawn every frame (1) or every other (2: lighter)
+XCVAR_DEF( cg_vrCamSmooth,						"0.5",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: how much the stream camera's view is steadied (0 not at all .. 1)
+XCVAR_DEF( cg_vrBodyCam,						"0",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the body cam: 0 over your shoulder, 1 behind you, 2 on your chest, 3 facing you
+XCVAR_DEF( cg_vrBodyCamDist,					"1.5",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: how far out the body cam is (metres: over the shoulder, behind, facing you)
+XCVAR_DEF( cg_vrBodyCamFov,						"85",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: the body cam's field of view, across (degrees)
 XCVAR_DEF( cg_vrCockpit,						"1",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: drive an AT-ST from its cockpit, in VR (cg_vrwalker.c); 0: watching it from behind, as the game has it
 XCVAR_DEF( cg_vrSeat,						"1",					NULL,					CVAR_ARCHIVE )	// OpenJK VR: ride a swoop from its seat, steering by its bars, in VR (cg_vrride.c); 0: watching it from behind, as the game has it
 XCVAR_DEF( cg_vrDuelSalute,						"1",					NULL,					CVAR_ARCHIVE )

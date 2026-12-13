@@ -767,7 +767,7 @@ void CG_VR_WalkerAimDot( void ) {
 	vec3_t start, dir, end;
 	float dist;
 
-	if ( !cg_drawCrosshair.integer || !cg_vrAimDot.integer || !CG_VR_WalkerAim( vrk.vehNum, start, dir ) ) {
+	if ( !cg_drawCrosshair.integer || !cg_vrAimDot.integer || cg.vrCamPass || !CG_VR_WalkerAim( vrk.vehNum, start, dir ) ) {
 		return;
 	}
 	VectorMA( start, 8192.0f, dir, end );

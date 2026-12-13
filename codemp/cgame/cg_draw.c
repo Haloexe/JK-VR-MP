@@ -8574,6 +8574,17 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 		return;
 	}
 
+	if ( cg.vrCamPass ) {
+		// OpenJK VR: the stream camera's view (cg_vrcam.c) - the scene from
+		// it, nothing over it
+		if ( cg.snap->ps.fd.forcePowersActive & (1 << FP_SEE) )
+			cg.refdef.rdflags |= RDF_ForceSightOn;
+		cg.refdef.rdflags |= RDF_DRAWSKYBOX;
+		CG_DrawMiscStaticModels();
+		CG_VRC_RenderView();
+		return;
+	}
+
 	// optionally draw the tournament scoreboard instead
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR &&
 		( cg.snap->ps.pm_flags & PMF_SCOREBOARD ) ) {

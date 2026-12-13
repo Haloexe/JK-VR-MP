@@ -27,6 +27,10 @@ one. Out of the middle:
   down    Console        the console (in the headset, on the menu screen
   and left               with its keyboard: cl_vrkeyboard.cpp - Close or
                          B shuts it)
+  down    Camera >       the stream camera (cg_vrcam.c): the handheld one
+  and                    (out: brought back in front of you), the body cam
+  right                  (on: its next mount), off, whether the handheld one
+                         looks at you and comes with you, the Camera menu
 
 Resting on a ring (>) for a moment opens it; Back, up and to the left,
 goes back. A ring that opens waits for the stick to move before it picks
@@ -68,10 +72,11 @@ enum {
 	PWA_MENU,		// the Roleplay menu
 	PWA_COMPANION,	// an order to your companions (arg: cg_vrcomp.c's)
 	PWA_FORCE,		// a Force power picked (arg: FP_*)
-	PWA_CONSOLE		// the console
+	PWA_CONSOLE,	// the console
+	PWA_CAMERA		// the stream camera (arg: VRC_DO_*, cg_vrcam.c)
 };
 
-enum { PW_MAIN, PW_POSES, PW_COMPANIONS, PW_ROLEPLAY, PW_FORCE, PW_FORCE_MORE, PW_RINGS };
+enum { PW_MAIN, PW_POSES, PW_COMPANIONS, PW_ROLEPLAY, PW_FORCE, PW_FORCE_MORE, PW_CAMERA, PW_RINGS };
 
 typedef struct {
 	int			way;		// 0 up, 1 up and right, 2 right... 7 up and left
@@ -84,6 +89,7 @@ static const pwSlot_t pwMain[] = {
 	{ 0, "Say...",			PWA_SAY,		0 },
 	{ 1, "Force",			PWA_RING,		PW_FORCE },
 	{ 2, "Poses",			PWA_RING,		PW_POSES },
+	{ 3, "Camera",			PWA_RING,		PW_CAMERA },
 	{ 4, "Companions",		PWA_RING,		PW_COMPANIONS },
 	{ 5, "Console",			PWA_CONSOLE,	0 },
 	{ 6, "Roleplay",		PWA_RING,		PW_ROLEPLAY },
@@ -103,6 +109,15 @@ static const pwSlot_t pwCompanions[] = {
 	{ 4, "Hold here",		PWA_COMPANION,	4 },
 	{ 5, "Come to me",		PWA_COMPANION,	5 },
 	{ 6, "Pose with me",	PWA_COMPANION,	6 },
+	{ 7, "Back",			PWA_BACK,		0 },
+};
+static const pwSlot_t pwCamera[] = {	// (what they read: CG_VRC_Label, as they are now)
+	{ 0, "Handheld camera",	PWA_CAMERA,		VRC_DO_HAND },
+	{ 1, "Look at me",		PWA_CAMERA,		VRC_DO_LOOK },
+	{ 2, "Body cam",		PWA_CAMERA,		VRC_DO_BODY },
+	{ 3, "Come with me",	PWA_CAMERA,		VRC_DO_FOLLOW },
+	{ 4, "Camera off",		PWA_CAMERA,		VRC_DO_OFF },
+	{ 6, "Camera menu",		PWA_CAMERA,		VRC_DO_MENU },
 	{ 7, "Back",			PWA_BACK,		0 },
 };
 static const pwSlot_t pwRoleplay[] = {
@@ -132,6 +147,7 @@ static const struct {
 	{ "Roleplay",	pwRoleplay,		(int)ARRAY_LEN( pwRoleplay ) },
 	{ "Force",		pwForce,		0 },
 	{ "Force",		pwForceMore,	0 },
+	{ "Camera",		pwCamera,		(int)ARRAY_LEN( pwCamera ) },
 };
 static int pwForceCount, pwForceMoreCount;	// (the Force ring's and More's, as one opened)
 
@@ -239,6 +255,9 @@ static const char *CG_PW_Why( const pwSlot_t *slot ) {
 		if ( slot->arg == PW_FORCE || slot->arg == PW_FORCE_MORE ) {
 			return CG_VR_ForceRingWhy( -1 );	// (spectating, or none of its powers known: cg_vrforce.c)
 		}
+		if ( slot->arg == PW_CAMERA ) {
+			return CG_VRC_Why( VRC_DO_MENU );	// (an engine without it)
+		}
 		return NULL;
 	case PWA_POSE:
 		if ( CG_RP_IsDown() ) {
@@ -263,6 +282,8 @@ static const char *CG_PW_Why( const pwSlot_t *slot ) {
 		return CG_RP_CompOrderWhy( slot->arg );
 	case PWA_FORCE:
 		return CG_VR_ForceRingWhy( slot->arg );
+	case PWA_CAMERA:
+		return CG_VRC_Why( slot->arg );
 	default:
 		return NULL;
 	}
@@ -352,6 +373,9 @@ static void CG_PW_Do( const pwSlot_t *slot ) {
 		break;
 	case PWA_FORCE:
 		CG_VR_ForcePick( slot->arg );	// (cg_vrforce.c)
+		break;
+	case PWA_CAMERA:
+		CG_VRC_Do( slot->arg );	// (cg_vrcam.c)
 		break;
 	default:
 		break;	// (a ring, Back: rested on, not let go on)
@@ -468,6 +492,8 @@ static void CG_PW_Tile( int i ) {
 
 	if ( slot->action == PWA_POSE && slot->arg == BG_VRPose( &cg.predictedPlayerState ) ) {
 		Q_strncpyz( label, "Stand up", sizeof( label ) );
+	} else if ( slot->action == PWA_CAMERA ) {
+		Q_strncpyz( label, CG_VRC_Label( slot->arg ), sizeof( label ) );	// (as it is now: cg_vrcam.c)
 	} else {
 		Q_strncpyz( label, slot->label, sizeof( label ) );
 	}

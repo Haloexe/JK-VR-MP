@@ -249,6 +249,8 @@ stick up or down on a slider to move it a step.
                      sharper, and slower) - from when the game next starts
                      (or after vid_restart)
     Desktop View     what you see in the headset, in the game's window
+                     (a stream camera's picture there instead while it's
+                     on: STREAM CAMERA, below)
   VR Force
     Force Gestures   Force grip held (as it comes): your Force hand's
                      gestures (THE FORCE, below), while you hold the Force
@@ -1647,6 +1649,40 @@ headphones. Your settings: cl_voice, cl_voiceVolume, cl_voiceMic,
 cl_voiceMode, cl_voiceThreshold, cl_voiceGain. Hosting: sv_voiceChat 0
 turns it off on your server; sv_voiceRange 0 lets everyone hear everyone.
 
+STREAM CAMERA: to record or stream, the game's window on the PC can show a
+camera instead of what you see: its picture is the window's shape and
+fills it (Desktop View on or off), and your headset shows what it always
+does. Two of them - on the wheel's Camera ring (down and to the right),
+the Camera menu there, or the console's vrcam:
+  Handheld   a camera you hold, as in VRChat: it comes out half a metre in
+             front of you, looking the way you face, its screen toward you.
+             Put an empty hand on it (a tick says it's there) and squeeze
+             the grip: it moves and turns with your hand, steadied a little.
+             Let go and it stays where it is - in the world, or (Come with
+             me) where it is round you as you move and turn. Look at me
+             turns it to keep you in its picture. Its screen, on its back,
+             shows what it sees. Only you see it, in your headset; it isn't
+             in its own picture. Camera: here brings it back in front of
+             you; turning the camera off puts it away.
+  Body cam   rides with you, for the action: over your shoulder (your gun
+             hand's), behind you, on your chest looking ahead, or out in
+             front looking back at you - Body cam picked again goes to the
+             next. It's steadied, so it doesn't shake with every turn of
+             your head, and walls pull it in.
+Both see you as others do: your character whole, head and all (it turns
+as yours does with Body Bends on), your gun in its hand, the AT-ST or the
+swoop you're on - and none of what's only for your eyes (the aim dot,
+holster markers, the HUD, a cockpit round you). The Camera menu: which
+camera; the handheld one's field of view (65 degrees), whether it stays
+put or comes with you, Look at me, Bring it here; where the body cam
+rides, how far out (1.5 m) and its field of view (85); how much both are
+steadied; and whether the view's drawn every frame or every other one
+(lighter on the PC, the window less smooth). It's drawn once the headset
+has its pictures, so it doesn't hold them up, but it's one more view of
+the scene each frame. To record or stream it, capture the game's window
+(OBS: Window Capture). Console: vrcam (off, handheld, body cam, off... in
+turn), vrcam hand, vrcam body, vrcam off, vrcam here, vrcam menu.
+
 Hosting: start a game from the menu the way you do with bots; your PC is
 then the server. Others connect with  connect <your address>  in the
 console (Shift+~); for players over the internet forward UDP port 29070 to
@@ -1691,6 +1727,10 @@ quick press of Y still picks the next Force power):
                       it first), kneel, lie down, sit cross-legged
   down   Companions   orders to your companions (see COMPANIONS, under
                       ROLEPLAY)
+  down   Camera       the stream camera (see STREAM CAMERA): handheld (out:
+  and                 brought back in front of you), body cam (on: its
+  right               next place), off, Look at me, Come with me, the
+                      Camera menu
   left   Roleplay     read the bio of whom you look at, challenge them to a
                       duel, give up (when you're down), the Roleplay menu
                       (roleplay on or off: you log in there either way -
@@ -2144,6 +2184,17 @@ MOVEMENT, VR VIEW AND VR FORCE, above.)
   vr_menuHeight 2.2      menu screen height (metres)
   vr_headAim 1           0 = aim with the mouse only; head just looks around
   vr_mirror 1            show the left eye in the desktop window
+  cg_vrCam 0             the stream camera in the desktop window instead:
+                         1 handheld, 2 the body cam (STREAM CAMERA)
+  cg_vrCamFov 65         the handheld camera's field of view (degrees)
+  cg_vrCamFollow 0       1 = the handheld camera, let go of, comes with you
+  cg_vrCamLookAt 0       1 = ...and turns to keep you in its picture
+  cg_vrBodyCam 0         the body cam: 0 over your shoulder, 1 behind you,
+                         2 on your chest, 3 facing you
+  cg_vrBodyCamDist 1.5   ...how far out (metres)
+  cg_vrBodyCamFov 85     ...its field of view (degrees)
+  cg_vrCamSmooth 0.5     how much the camera's steadied (0 not at all - 1)
+  cg_vrCamRate 1         2 = its view drawn every other frame (lighter)
   vr_handAim 1           0 = guns aim with your head too
   vr_turnMode 0          0 = snap turn, 1 = smooth turn
   vr_turnAngle 45        snap turn angle
@@ -2390,7 +2441,12 @@ KNOWN LIMITATIONS
     game's field of view and may not line up with the 3D scene.
   * On emplaced guns and vehicles the game limits how far you can turn;
     head yaw beyond that limit is ignored.
-  * Video recording (/video) records black frames in VR.
+  * Video recording (/video) records black frames in VR: capture the
+    window instead (the stream camera, or Desktop View).
+  * The stream camera: while a menu's open in the headset, the window
+    shows it, not the camera. The handheld camera's screen is a frame
+    behind what it sees. Your character's head turns as yours does only
+    with Body Bends on (else it faces the way your body does).
   * Voice chat works only in games hosted with this build (others don't
     pass voices on), between players running it. There's no echo
     cancelling: in a game where you hear others through speakers next to

@@ -104,6 +104,9 @@ void		VR_SetCmdButtons( int buttons );
 // your wall grip - cgameImport_t.ext.VR_SetClimb, every frame with
 // VR_SetCmdButtons (NULL: you don't).
 void		VR_SetClimb( const vrClimb_t *climb );
+// The stream camera (VR_CAM_*): its picture in the desktop window, drawn
+// afresh this frame - cgameImport_t.ext.VR_SetCamera, every frame (0: none).
+void		VR_SetCamera( int how );
 // A generic command for the next command that has none.
 void		VR_GenericCmd( int genCmd );
 // How far below standing the game's eyes are as the cgame places its camera

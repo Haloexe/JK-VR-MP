@@ -65,6 +65,9 @@ void GL_Bind( image_t *image ) {
 		texnum = tr.defaultImage->texnum;
 	} else {
 		texnum = image->texnum;
+		if ( image == tr_vrCamImage ) {
+			texnum = R_VR_CamTexnum( image );	// OpenJK VR: the stream camera's screen - its last picture (tr_vrcam.cpp)
+		}
 	}
 
 	if ( r_nobind->integer && tr.dlightImage ) {		// performance evaluation option
@@ -1747,9 +1750,15 @@ const void	*RB_DrawSurfs( const void *data ) {
 		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
 		qglEnable( GL_TEXTURE_2D );
 
-		// Resize the viewport to the blur texture size.
+		// Resize the viewport to the blur texture size. (OpenJK VR: in the
+		// corner the blur's copied back from - a view drawn into part of the
+		// picture, the stream camera's strip, starts elsewhere.)
+		const int oldViewX = backEnd.viewParms.viewportX;
+		const int oldViewY = backEnd.viewParms.viewportY;
 		const int oldViewWidth = backEnd.viewParms.viewportWidth;
 		const int oldViewHeight = backEnd.viewParms.viewportHeight;
+		backEnd.viewParms.viewportX = 0;
+		backEnd.viewParms.viewportY = 0;
 		backEnd.viewParms.viewportWidth = r_DynamicGlowWidth->integer;
 		backEnd.viewParms.viewportHeight = r_DynamicGlowHeight->integer;
 		SetViewportAndScissor();
@@ -1766,13 +1775,20 @@ const void	*RB_DrawSurfs( const void *data ) {
 		qglEnable( GL_TEXTURE_2D );
 
 		// Set the viewport back to normal.
+		backEnd.viewParms.viewportX = oldViewX;
+		backEnd.viewParms.viewportY = oldViewY;
 		backEnd.viewParms.viewportWidth = oldViewWidth;
 		backEnd.viewParms.viewportHeight = oldViewHeight;
 		SetViewportAndScissor();
 		qglClear( GL_COLOR_BUFFER_BIT );
 
-		// Draw the glow additively over the screen.
+		// Draw the glow additively over the screen. (OpenJK VR: the whole
+		// picture's - the scene and the glow were taken from all of it - kept
+		// to the view by its scissor: a view drawn into part of it, the stream
+		// camera's strip, isn't squeezed into itself.)
+		qglViewport( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 		RB_DrawGlowOverlay();
+		SetViewportAndScissor();
 	}
 
 	return (const void *)(cmd + 1);

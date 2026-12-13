@@ -19,7 +19,7 @@ General Public License version 2, like the rest of OpenJK.
 
 #pragma once
 
-#define VR_ENGINE_TAG			"openjkvr-29"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
+#define VR_ENGINE_TAG			"openjkvr-30"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
 												// -5: ext.VR_SetUserPose, ext.VR_Haptic,
 												// -6: ext.VR_SetGrabZones, vrClientState_t.grabbing,
 												// -7: vrUserPose_t.avatar, ext.VR_SetAvatar (game),
@@ -85,6 +85,16 @@ General Public License version 2, like the rest of OpenJK.
 												//     hold squeezed already as it gets there)
 												// -29: vrCockpit_t.seat, gait (a swoop's or a
 												//     tauntaun's seat: cg_vrride.c)
+												// -30: ext.VR_SetCamera, vrClientState_t.camPass,
+												//     camAspect, camPictured, camTex (the stream
+												//     camera: cg_vrcam.c)
+
+// ext.VR_SetCamera( how ): the stream camera (cg_vrcam.c) - said every frame;
+// unsaid a moment (or 0), there's none: the desktop window shows the left
+// eye's view again (Desktop View).
+#define VR_CAM_SHOW				1	// the desktop window shows its picture - the last one drawn - Desktop View on or off...
+#define VR_CAM_DRAW				2	// ...drawn afresh this frame: the frame drawn once more for it, its view
+									//    (vrClientState_t.camPass), once the eyes' pictures are in the headset
 
 // ext.VR_SetCockpit( cockpit ): you sit in a cockpit (an AT-ST's, driving it:
 // cg_vrwalker.c) - said every frame; NULL, or unsaid a moment, you don't.
@@ -513,6 +523,16 @@ typedef struct vrClientState_s {
 	qboolean	gazeValid;
 	vec3_t		gazeOrigin;
 	vec3_t		gazeAxis[3];
+
+	// the stream camera (cg_vrcam.c, ext.VR_SetCamera): the frame drawn once
+	// more for its view (camPass - as the second eye's: nothing moves on), the
+	// desktop window's shape (its width over its height: the picture's), and
+	// whether there's a picture of it yet (camPictured: the renderer's image
+	// "*vrcam" has it, camTex's part of it - s0, t0, s1, t1, t1 its top)
+	qboolean	camPass;
+	float		camAspect;
+	qboolean	camPictured;
+	float		camTex[4];
 } vrClientState_t;
 
 // ext.VR_SetSaberTriggers: a trigger held this long (ms) is a slide, not a tap
