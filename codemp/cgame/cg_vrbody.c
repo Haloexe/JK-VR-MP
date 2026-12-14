@@ -4861,7 +4861,7 @@ static qboolean CG_VRB_SolveArm( centity_t *cent, const vrClientState_t *vr, int
 	vec3_t F0[3], F1[3], want[3], cur[3];
 	vrbMat_t Y0, Y, Q1, A, X;
 	vec3_t holdO, holdDir, sentDir;
-	float a, len2, d, dmin, dmax, cosA, sinA, w, pitch, handLen = 0.0f, letGo, turned = 0.0f;
+	float a, len2, d, dmin, dmax, cosA, sinA, w, pitch, yaw, handLen = 0.0f, letGo, turned = 0.0f;
 	qboolean haveHinge = qfalse, anatomy = qfalse, inFist, wristTurns, reached = qfalse;
 	int i;
 
@@ -4927,10 +4927,15 @@ again:
 	// Your hand as it really is, lying on the controller (Ad: knuckles, toward
 	// the thumb, [0] x [1]): OpenXR's grip pose runs its -Z through the fist
 	// from the little finger to the thumb, its +Y back toward the wrist (Quake
-	// axes: gA[0] = -Z, gA[2] = +Y). Y0 turns the animated hand onto it. (The
-	// elbow goes by this one, not the hand as drawn below.) A saber passed into
-	// this hand: the hand lying on the controller as it lay on the hilt as it
-	// took it over (CG_VRB_PassSaber).
+	// axes: gA[0] = -Z, gA[2] = +Y) - and a fist isn't square across the hand:
+	// it runs from the heel of the hand out past the index finger's knuckle,
+	// so the knuckles lie turned toward the thumb from square to it, by
+	// cg_vrHandYaw (25 degrees; taken as square, every wrist read as bent hard
+	// toward the little finger, and the elbow went chasing round its circle to
+	// ease it - the arms twisting about). Y0 turns the animated hand onto it.
+	// (The elbow goes by this one, not the hand as drawn below.) A saber passed
+	// into this hand: the hand lying on the controller as it lay on the hilt as
+	// it took it over (CG_VRB_PassSaber).
 	for ( i = 0; i < 3; i++ ) {
 		VectorCopy( gA[i], gH[i] );
 		if ( grip->kind == VRB_GRIP_SABER && vrb.hold[grip->saber].keptGrip ) {
@@ -4955,6 +4960,15 @@ again:
 		VectorCopy( tmp, Ad[0] );
 	}
 	CrossProduct( Ad[0], Ad[1], Ad[2] );
+	yaw = vrbRemote ? 0.0f : Com_Clamp( -60.0f, 60.0f, cg_vrHandYaw.value );	// (theirs is in already too)
+	if ( yaw != 0.0f ) {
+		vec3_t n;
+		VectorCopy( Ad[2], n );
+		RotatePointAroundVector( tmp, n, Ad[0], yaw );
+		VectorCopy( tmp, Ad[0] );
+		RotatePointAroundVector( tmp, n, Ad[1], yaw );
+		VectorCopy( tmp, Ad[1] );
+	}
 	if ( anatomy ) {
 		VRB_FrameMap( Ah, Ad, Y0 );
 	} else {
@@ -7110,9 +7124,9 @@ void CG_VR_BodyPose( centity_t *cent, refEntity_t *legs ) {
 
 	// your eyes are the camera: no head in the way - but the stream camera's
 	// view (cg_vrcam.c) is of you from outside: your head on (unless it was
-	// cut off for real)
+	// cut off for real, or the camera's right at it)
 	if ( CG_VRB_HeadSurface( cent->ghoul2, vrb.headSurf, sizeof( vrb.headSurf ) ) ) {
-		if ( !cg.vrCamPass ) {
+		if ( !cg.vrCamPass || CG_VRC_AtHead() ) {
 			trap->G2API_SetSurfaceOnOff( cent->ghoul2, vrb.headSurf, VRB_TURN_OFF );
 		} else if ( !( cent->torsoBolt & VRB_HEAD_BIT ) ) {
 			trap->G2API_SetSurfaceOnOff( cent->ghoul2, vrb.headSurf, 0 );

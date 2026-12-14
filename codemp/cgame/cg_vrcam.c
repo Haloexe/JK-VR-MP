@@ -67,7 +67,7 @@ General Public License version 2, like the rest of OpenJK.
 #define VRC_JUMP		4.0f	// your head this far (or more) from where it was a frame ago: moved there at once (a
 								// respawn, a teleport) - the views start afresh there
 
-// the body cam's mounts (metres)
+// the body cam's mounts (metres), round where it hangs from - your eyes, steadied
 #define VRC_SHOULDER_SIDE	0.32f	// over the shoulder: out to that side...
 #define VRC_SHOULDER_UP		0.12f	// ...this high over your eyes...
 #define VRC_SHOULDER_AIM	3.0f	// ...looking at a point this far in front of you...
@@ -75,12 +75,24 @@ General Public License version 2, like the rest of OpenJK.
 #define VRC_BEHIND_UP		0.4f	// behind you: this high over your eyes, looking at a point...
 #define VRC_BEHIND_AIM		2.0f	// ...this far in front...
 #define VRC_BEHIND_DROP		0.3f	// ...this far below them
+#define VRC_BEHIND_PIVOT	0.25f	// (pulled in by a wall: no nearer your head than this over it)
 #define VRC_CHEST_DOWN		0.28f	// on your chest: this far below your eyes...
 #define VRC_CHEST_AHEAD		0.14f	// ...this far in front of them...
 #define VRC_CHEST_PITCH		0.6f	// ...looking up and down this much of your head's way (and no more than...
 #define VRC_CHEST_PITCH_MAX	40.0f	// ...this, degrees)
 #define VRC_FRONT_UP		0.05f	// out in front: a little over your eyes, looking back at them
+#define VRC_FRONT_PIVOT		0.3f	// (pulled in by a wall: no nearer your face than this)
 #define VRC_WALL			0.08f	// pulled in short of a wall by this much
+#define VRC_AT_HEAD			0.25f	// a camera nearer your eyes than this sees from inside your head: it's left off its picture
+
+// how it's steadied, at cg_vrCamSmooth 1 (less as that's less; 0: not at all)
+#define VRC_FOLLOW			0.12f	// s: where it hangs from follows your eyes this closely...
+#define VRC_FOLLOW_UP		0.3f	// ...up and down a little less closely (a jump, ducking)
+#define VRC_TURN			0.9f	// s: it comes round after you as you turn this slowly...
+#define VRC_TURN_FREE		30.0f	// ...once you face more than this many degrees from its way...
+#define VRC_TURN_SETTLE		2.0f	// ...and settles in behind you this slowly
+#define VRC_CHEST_TURN		0.4f	// s: on your chest, it turns with you this closely (no freedom)...
+#define VRC_CHEST_FOLLOW	0.06f	// ...and keeps to you this closely
 
 enum { VRC_OFF, VRC_HAND, VRC_BODY, VRC_MODES };
 enum { VRC_SHOULDER, VRC_BEHIND, VRC_CHEST, VRC_FRONT, VRC_MOUNTS };
@@ -104,11 +116,13 @@ static struct {
 	qboolean	grabWas[2];
 	vec3_t		at, atAxis[3];		// where it is in the world this frame (drawn there)
 	qboolean	atValid;
-	// the body cam
+	// the body cam: a rig hung from your eyes - where it sits and where it
+	// looks both from it, so turning swings it round you, you kept in its picture
 	qboolean	bodyValid;
-	vec3_t		bodyAt;				// where it is (steadied)
-	float		bodyYaw, bodyPitch;	// the way you face, steadied
-	float		bodyOut;			// how much of the way out to there it is (in short of a wall at once; back out slowly)
+	vec3_t		bodyAt;				// where it hangs from: your eyes (steadied)
+	float		bodyYaw, bodyPitch;	// the way you face (steadied: lazily)
+	float		bodyOut;			// how far out along it the walls let it be: 0 your eyes, 1 its pivot (beside your
+									// head), 2 its mount (in short of a wall at once; back out slowly)
 	// the view (the camera pass's): where from, steadied
 	qboolean	viewValid;
 	vec3_t		viewOrigin, viewAxis[3];
@@ -461,16 +475,66 @@ static void CG_VRC_HandView( const vrClientState_t *vr, float dt, qboolean fresh
 	vrc.viewValid = qtrue;
 }
 
-// The body cam's view: as its mount says, the way you face (steadied), out
-// short of walls.
+// An angle into 0..360 (as AngleNormalize360 does, without its rounding to
+// 16 bits - which, a little each frame, would hold an eased angle short).
+static float CG_VRC_Wrap360( float a ) {
+	a = fmodf( a, 360.0f );
+	return ( a < 0.0f ) ? a + 360.0f : a;
+}
+
+// A way of facing (degrees) followed lazily: past free degrees from it, it
+// comes round after you (tau); within them, it settles in behind you
+// (settle). (No freedom: it just follows, tau.)
+static float CG_VRC_FollowYaw( float cur, float want, float dt, float tau, float free, float settle ) {
+	const float err = AngleSubtract( want, cur );
+
+	if ( err > free ) {
+		cur += ( err - free ) * CG_VRC_Ease( tau, dt );
+	} else if ( err < -free ) {
+		cur += ( err + free ) * CG_VRC_Ease( tau, dt );
+	}
+	if ( free > 0.0f ) {
+		cur += AngleSubtract( want, cur ) * CG_VRC_Ease( settle, dt );
+	}
+	return CG_VRC_Wrap360( cur );
+}
+
+// How far along from a to b (0..1) a camera may go short of a wall (and of
+// being in one).
+static float CG_VRC_Clear( const vec3_t a, const vec3_t b, float margin ) {
+	vec3_t mins, maxs;
+	trace_t tr;
+	float len = Distance( a, b );
+
+	if ( len < 0.01f ) {
+		return 1.0f;
+	}
+	VectorSet( mins, -4.0f, -4.0f, -4.0f );
+	VectorSet( maxs, 4.0f, 4.0f, 4.0f );
+	CG_Trace( &tr, a, mins, maxs, b, cg.predictedPlayerState.clientNum, MASK_SOLID );
+	if ( tr.startsolid ) {
+		return 0.0f;
+	}
+	if ( tr.fraction >= 1.0f ) {
+		return 1.0f;
+	}
+	return Q_max( 0.0f, len * tr.fraction - margin ) / len;
+}
+
+// The body cam's view. A rig hung from your eyes (steadied), facing the way
+// you do (lazily: your turns swing it round you, after you - they don't
+// sweep its view off you first): its mount and what it looks at are both
+// worked out from it, so however it lags, you stay where you are in its
+// picture. Walls: it comes in toward a pivot beside your head (over it,
+// before your face) - in at once, out again slowly - and only past that,
+// toward your eyes.
 static void CG_VRC_BodyView( const vrClientState_t *vr, float dt, qboolean fresh ) {
 	const float s = vr->worldScale;
 	const float smooth = Com_Clamp( 0.0f, 1.0f, cg_vrCamSmooth.value );
 	const int mount = CG_VRC_Mount();
 	const float reach = Com_Clamp( 0.5f, 4.0f, cg_vrBodyCamDist.value );
-	vec3_t eyes, eyesAxis[3], fwd, left, from, want, aim, dir, mins, maxs;
-	float yaw, pitch, side, out, f;
-	trace_t tr;
+	vec3_t eyes, eyesAxis[3], fwd, left, up = { 0.0f, 0.0f, 1.0f }, P, pivot, want, aim, dir, at;
+	float yaw, pitch, f, side, out, lb;
 
 	if ( !CG_VR_HeadPose( eyes, eyesAxis ) ) {
 		return;
@@ -479,93 +543,93 @@ static void CG_VRC_BodyView( const vrClientState_t *vr, float dt, qboolean fresh
 		yaw = VR_AxisYaw( eyesAxis );	// (no body of yours drawn: the way you look)
 	}
 	pitch = -RAD2DEG( asinf( Com_Clamp( -1.0f, 1.0f, eyesAxis[0][2] ) ) );
+
+	// the rig: where it hangs from, the way it faces - steadied
 	if ( fresh || !vrc.bodyValid ) {
+		VectorCopy( eyes, vrc.bodyAt );
 		vrc.bodyYaw = yaw;
 		vrc.bodyPitch = pitch;
-	} else {
-		vrc.bodyYaw = AngleNormalize360( vrc.bodyYaw + AngleSubtract( yaw, vrc.bodyYaw ) *
-			CG_VRC_Ease( ( mount == VRC_CHEST ? 0.08f : 0.15f ) + ( mount == VRC_CHEST ? 0.2f : 0.45f ) * smooth, dt ) );
+		vrc.bodyOut = 2.0f;
+	} else if ( mount == VRC_CHEST ) {
+		f = CG_VRC_Ease( VRC_CHEST_FOLLOW * smooth, dt );
+		vrc.bodyAt[0] += ( eyes[0] - vrc.bodyAt[0] ) * f;
+		vrc.bodyAt[1] += ( eyes[1] - vrc.bodyAt[1] ) * f;
+		vrc.bodyAt[2] += ( eyes[2] - vrc.bodyAt[2] ) * f;
+		vrc.bodyYaw = CG_VRC_FollowYaw( vrc.bodyYaw, yaw, dt, VRC_CHEST_TURN * smooth, 0.0f, 0.0f );
 		vrc.bodyPitch += ( pitch - vrc.bodyPitch ) * CG_VRC_Ease( 0.1f + 0.3f * smooth, dt );
+	} else {
+		f = CG_VRC_Ease( VRC_FOLLOW * smooth, dt );
+		vrc.bodyAt[0] += ( eyes[0] - vrc.bodyAt[0] ) * f;
+		vrc.bodyAt[1] += ( eyes[1] - vrc.bodyAt[1] ) * f;
+		vrc.bodyAt[2] += ( eyes[2] - vrc.bodyAt[2] ) * CG_VRC_Ease( VRC_FOLLOW_UP * smooth, dt );
+		vrc.bodyYaw = CG_VRC_FollowYaw( vrc.bodyYaw, yaw, dt, VRC_TURN * smooth, VRC_TURN_FREE * smooth, VRC_TURN_SETTLE * smooth );
+		vrc.bodyPitch = pitch;
 	}
+	vrc.bodyValid = qtrue;
+	VectorCopy( vrc.bodyAt, P );
 	VectorSet( fwd, cosf( DEG2RAD( vrc.bodyYaw ) ), sinf( DEG2RAD( vrc.bodyYaw ) ), 0.0f );
 	VectorSet( left, -fwd[1], fwd[0], 0.0f );
 
-	// where it would be, and what it looks at
-	VectorCopy( eyes, from );
+	// its pivot and its mount, and what it looks at - all off the rig
 	switch ( mount ) {
 	case VRC_BEHIND:
-		VectorMA( eyes, -reach * s, fwd, want );
-		want[2] += VRC_BEHIND_UP * s;
-		VectorMA( eyes, VRC_BEHIND_AIM * s, fwd, aim );
-		aim[2] -= VRC_BEHIND_DROP * s;
+		VectorMA( P, VRC_BEHIND_PIVOT * s, up, pivot );
+		VectorMA( P, -reach * s, fwd, want );
+		VectorMA( want, VRC_BEHIND_UP * s, up, want );
+		VectorMA( P, VRC_BEHIND_AIM * s, fwd, aim );
+		VectorMA( aim, -VRC_BEHIND_DROP * s, up, aim );
 		break;
 	case VRC_CHEST:
-		VectorMA( eyes, VRC_CHEST_AHEAD * s, fwd, want );
-		want[2] -= VRC_CHEST_DOWN * s;
-		VectorCopy( eyes, from );
-		from[2] -= VRC_CHEST_DOWN * s;
+		VectorMA( P, -VRC_CHEST_DOWN * s, up, pivot );
+		VectorMA( pivot, VRC_CHEST_AHEAD * s, fwd, want );
+		VectorCopy( want, aim );	// (its way: below)
 		break;
 	case VRC_FRONT:
-		VectorMA( eyes, reach * s, fwd, want );
-		want[2] += VRC_FRONT_UP * s;
-		VectorCopy( eyes, aim );
+		VectorMA( P, VRC_FRONT_PIVOT * s, fwd, pivot );
+		VectorMA( pivot, VRC_FRONT_UP * s, up, pivot );
+		VectorMA( P, reach * s, fwd, want );
+		VectorMA( want, VRC_FRONT_UP * s, up, want );
+		VectorCopy( P, aim );
 		break;
 	default:	// over the shoulder: the gun hand's
 		side = ( CG_VR_GunHand() == VR_HAND_LEFT ) ? 1.0f : -1.0f;
-		VectorMA( eyes, -reach * s, fwd, want );
-		VectorMA( want, side * VRC_SHOULDER_SIDE * s, left, want );
-		want[2] += VRC_SHOULDER_UP * s;
-		VectorMA( eyes, VRC_SHOULDER_AIM * s, fwd, aim );
-		aim[2] -= VRC_SHOULDER_DROP * s;
+		VectorMA( P, side * VRC_SHOULDER_SIDE * s, left, pivot );
+		VectorMA( pivot, VRC_SHOULDER_UP * s, up, pivot );
+		VectorMA( pivot, -reach * s, fwd, want );
+		VectorMA( P, VRC_SHOULDER_AIM * s, fwd, aim );
+		VectorMA( aim, -VRC_SHOULDER_DROP * s, up, aim );
 		break;
 	}
 
-	// there, steadied
-	if ( fresh || !vrc.bodyValid ) {
-		VectorCopy( want, vrc.bodyAt );
-		vrc.bodyOut = 1.0f;
+	// as far out as the walls let it: from your eyes to the pivot, then on to
+	// the mount (in at once; back out slowly)
+	lb = Distance( pivot, want );
+	f = CG_VRC_Clear( eyes, pivot, VRC_WALL * s );
+	out = ( f < 1.0f ) ? f : 1.0f + CG_VRC_Clear( pivot, want, VRC_WALL * s );
+	if ( fresh || out < vrc.bodyOut ) {
+		vrc.bodyOut = out;
 	} else {
-		f = CG_VRC_Ease( ( mount == VRC_CHEST ? 0.02f : 0.06f ) + ( mount == VRC_CHEST ? 0.06f : 0.2f ) * smooth, dt );
-		vrc.bodyAt[0] += ( want[0] - vrc.bodyAt[0] ) * f;
-		vrc.bodyAt[1] += ( want[1] - vrc.bodyAt[1] ) * f;
-		vrc.bodyAt[2] += ( want[2] - vrc.bodyAt[2] ) * f;
+		vrc.bodyOut += ( out - vrc.bodyOut ) * CG_VRC_Ease( 0.35f, dt );
 	}
-	vrc.bodyValid = qtrue;
-
-	// short of a wall between your eyes (the chest's: it) and there - at once,
-	// steadied or not; back out slowly
-	VectorSet( mins, -4.0f, -4.0f, -4.0f );
-	VectorSet( maxs, 4.0f, 4.0f, 4.0f );
-	VectorSubtract( vrc.bodyAt, from, dir );
-	out = VectorNormalize( dir );
-	CG_Trace( &tr, from, mins, maxs, vrc.bodyAt, cg.predictedPlayerState.clientNum, MASK_SOLID );
-	if ( out < 0.01f ) {
-		f = 1.0f;
-	} else if ( tr.startsolid ) {
-		f = 0.0f;
-	} else if ( tr.fraction < 1.0f ) {
-		f = Q_max( 0.0f, out * tr.fraction - VRC_WALL * s ) / out;
+	if ( vrc.bodyOut <= 1.0f || lb < 0.01f ) {
+		VectorSubtract( pivot, eyes, dir );
+		VectorMA( eyes, Q_min( vrc.bodyOut, 1.0f ), dir, at );
 	} else {
-		f = 1.0f;
+		VectorSubtract( want, pivot, dir );
+		VectorMA( pivot, vrc.bodyOut - 1.0f, dir, at );
 	}
-	if ( fresh || f < vrc.bodyOut ) {
-		vrc.bodyOut = f;	// (in short of it at once...)
-	} else {
-		vrc.bodyOut += ( f - vrc.bodyOut ) * CG_VRC_Ease( 0.35f, dt );	// (...back out slowly)
-	}
-	VectorMA( from, out * vrc.bodyOut, dir, want );
 
 	// the way it looks
 	if ( mount == VRC_CHEST ) {
 		const float p = Com_Clamp( -VRC_CHEST_PITCH_MAX, VRC_CHEST_PITCH_MAX, vrc.bodyPitch * VRC_CHEST_PITCH );
 		VectorSet( dir, cosf( DEG2RAD( p ) ) * fwd[0], cosf( DEG2RAD( p ) ) * fwd[1], -sinf( DEG2RAD( p ) ) );
 	} else {
-		VectorSubtract( aim, want, dir );
+		VectorSubtract( aim, at, dir );
 		if ( VectorNormalize( dir ) < 1.0f ) {
 			VectorCopy( fwd, dir );
 		}
 	}
-	VectorCopy( want, vrc.viewOrigin );
+	VectorCopy( at, vrc.viewOrigin );
 	CG_VRC_LookAxis( dir, vrc.bodyYaw, vrc.viewAxis );
 	vrc.viewFov = Com_Clamp( 10.0f, 130.0f, cg_vrBodyCamFov.value );
 	vrc.viewValid = qtrue;
@@ -593,6 +657,12 @@ void CG_VRC_Frame( const vrClientState_t *vr ) {
 	if ( cg.secondEye || vrc.frameTime == cg.time ) {
 		if ( vr && vrc.mode == VRC_HAND ) {
 			CG_VRC_Draw( vr );	// (the second eye: as worked out)
+		}
+		if ( !cg.secondEye && vr && vrc.shown && CG_VR_Engine() && trap->ext.VR_SetCamera ) {
+			// (the game holding still - a game on this PC stops under a menu, and
+			// starts again as it shuts: the frame drawn again, the camera's picture
+			// with it, not your eyes' a moment)
+			trap->ext.VR_SetCamera( VR_CAM_SHOW | VR_CAM_DRAW );
 		}
 		return;
 	}
@@ -676,6 +746,19 @@ int CG_VRC_Zones( void ) {
 
 qboolean CG_VRC_Holding( void ) {
 	return (qboolean)( vrc.mode == VRC_HAND && vrc.hand >= 0 );
+}
+
+// The camera's at your head (a wall's brought the body cam in to it; the
+// handheld one held up to your face): its picture would be from inside your
+// head - it's left off (cg_vrbody.c), as it is off your eyes'.
+qboolean CG_VRC_AtHead( void ) {
+	const vrClientState_t *vr = CG_VR();
+	vec3_t eyes, eyesAxis[3];
+
+	if ( !vr || !vrc.viewValid || !CG_VR_HeadPose( eyes, eyesAxis ) ) {
+		return qfalse;
+	}
+	return (qboolean)( Distance( vrc.viewOrigin, eyes ) < VRC_AT_HEAD * vr->worldScale );
 }
 
 // A level begun: nothing kept (the handheld camera's put away).

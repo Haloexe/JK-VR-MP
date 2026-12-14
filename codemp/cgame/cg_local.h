@@ -2061,6 +2061,7 @@ qboolean	CG_VRC_Pass( void );
 void		CG_VRC_Frame( const vrClientState_t *vr );
 int			CG_VRC_Zones( void );
 qboolean	CG_VRC_Holding( void );
+qboolean	CG_VRC_AtHead( void );
 void		CG_VRC_RenderView( void );
 const float	*CG_VRC_ViewFrom( const float *eyes );
 void		CG_VRC_SkyView( refdef_t *rd );

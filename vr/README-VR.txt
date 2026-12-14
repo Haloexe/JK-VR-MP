@@ -1668,7 +1668,13 @@ the Camera menu there, or the console's vrcam:
              hand's), behind you, on your chest looking ahead, or out in
              front looking back at you - Body cam picked again goes to the
              next. It's steadied, so it doesn't shake with every turn of
-             your head, and walls pull it in.
+             your head: small turns it leaves be, and when you turn
+             further it swings round after you, keeping you where you
+             were in its picture, then settles in behind you. A wall
+             behind you brings it in at once - first beside your head,
+             still over your shoulder; only with no room there either
+             right to your head, which is then left off its picture - and
+             it goes back out slowly.
 Both see you as others do: your character whole, head and all (it turns
 as yours does with Body Bends on), your gun in its hand, the AT-ST or the
 swoop you're on - and none of what's only for your eyes (the aim dot,
@@ -2239,6 +2245,15 @@ MOVEMENT, VR VIEW AND VR FORCE, above.)
                          controller (forward/inward/up units); a gun's
                          grip follows cg_vrGunX/Y/Z
   cg_vrHandPitch 0       tilt an empty hand on the controller (degrees)
+  cg_vrHandYaw 25        how your hand lies round the controller: its
+                         knuckles turned toward the thumb from square
+                         across the grip (degrees) - a fist runs from the
+                         heel of the hand out past the index finger's
+                         knuckle. Your elbows and forearms are worked out
+                         from your hand as it lies; taken as square (0, as
+                         before), your wrists read as bent hard toward the
+                         little finger and the arms twisted about to ease
+                         them
   cg_vrBodyWrist 1       0 = stiff wrists (the forearm turns the hand)
   cg_vrSaber 1           0 = saber in third person, as in the stock game
   cg_vrSaberPitch 0      tilt the blade forward from your fist (degrees;

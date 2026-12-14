@@ -603,6 +603,7 @@ void RB_BeginDrawingView (void) {
 
 #define	MAC_EVENT_PUMP_MSEC		5
 
+#if 0 // OpenJK VR: R_VR_ViewportCoord, below, instead
 //used by RF_DISTORTION
 static inline bool R_WorldCoordToScreenCoordFloat(vec3_t worldCoord, float *x, float *y)
 {
@@ -651,6 +652,33 @@ static inline bool R_WorldCoordToScreenCoord( vec3_t worldCoord, int *x, int *y 
 	*x = (int)xF;
 	*y = (int)yF;
 	return retVal;
+}
+#endif
+
+// OpenJK VR: where a point is in the picture being drawn - through the view's
+// own projection, in its own viewport (an eye's, the stream camera's strip of
+// its target, the window's): glCopyTexImage2D's coordinates, from the bottom
+// left. (The window's centre and fov guessed at above copy the wrong patch
+// in a headset, and in the camera's strip one off its edge, black.)
+static bool R_VR_ViewportCoord( const vec3_t worldCoord, float *x, float *y )
+{
+	const float *mv = backEnd.viewParms.world.modelMatrix;
+	const float *p = backEnd.viewParms.projectionMatrix;
+	float eye[4], clip[4];
+	int i;
+
+	for ( i = 0; i < 4; i++ ) {
+		eye[i] = worldCoord[0] * mv[i] + worldCoord[1] * mv[4 + i] + worldCoord[2] * mv[8 + i] + mv[12 + i];
+	}
+	for ( i = 0; i < 4; i++ ) {
+		clip[i] = eye[0] * p[i] + eye[1] * p[4 + i] + eye[2] * p[8 + i] + eye[3] * p[12 + i];
+	}
+	if ( clip[3] < 0.01f ) {
+		return false;	// behind it
+	}
+	*x = backEnd.viewParms.viewportX + ( clip[0] / clip[3] * 0.5f + 0.5f ) * backEnd.viewParms.viewportWidth;
+	*y = backEnd.viewParms.viewportY + ( clip[1] / clip[3] * 0.5f + 0.5f ) * backEnd.viewParms.viewportHeight;
+	return true;
 }
 
 /*
@@ -1144,36 +1172,52 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					rad = 256;
 				}
 #else
-				r = R_WorldCoordToScreenCoord( backEnd.currentEntity->e.origin, &x, &y );
+				// OpenJK VR: the patch round it in the view being drawn, kept inside
+				// that view (R_VR_ViewportCoord)
+				float fx, fy;
+				r = R_VR_ViewportCoord( backEnd.currentEntity->e.origin, &fx, &fy );
+				x = (int)fx;
+				y = (int)fy;
 				rad = backEnd.currentEntity->e.radius;
 #endif
 
 				if (r)
 				{
+					const int vx = backEnd.viewParms.viewportX, vy = backEnd.viewParms.viewportY;
+					const int vw = backEnd.viewParms.viewportWidth, vh = backEnd.viewParms.viewportHeight;
 					int cX, cY;
-					cX = glConfig.vidWidth-x-(rad/2);
-					cY = glConfig.vidHeight-y-(rad/2);
 
-					if (cX+rad > glConfig.vidWidth)
-					{ //would it go off screen?
-						cX = glConfig.vidWidth-rad;
+					if ( rad > vw ) {
+						rad = vw;
 					}
-					else if (cX < 0)
-					{ //cap it off at 0
-						cX = 0;
+					if ( rad > vh ) {
+						rad = vh;
+					}
+					cX = x-(rad/2);
+					cY = y-(rad/2);
+
+					if (cX+rad > vx+vw)
+					{ //would it go off screen?
+						cX = vx+vw-rad;
+					}
+					else if (cX < vx)
+					{ //cap it off at its edge
+						cX = vx;
 					}
 
-					if (cY+rad > glConfig.vidHeight)
+					if (cY+rad > vy+vh)
 					{ //would it go off screen?
-						cY = glConfig.vidHeight-rad;
+						cY = vy+vh-rad;
 					}
-					else if (cY < 0)
-					{ //cap it off at 0
-						cY = 0;
+					else if (cY < vy)
+					{ //cap it off at its edge
+						cY = vy;
 					}
 
 					//now copy a portion of the screen to this texture
-					qglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, rad, rad, 0);
+					if ( rad > 0 ) {
+						qglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, rad, rad, 0);
+					}
 
 					lastPostEnt = pRender->entNum;
 				}
