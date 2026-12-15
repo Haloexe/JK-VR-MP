@@ -123,6 +123,9 @@ static struct {
 	float		bodyYaw, bodyPitch;	// the way you face (steadied: lazily)
 	float		bodyOut;			// how far out along it the walls let it be: 0 your eyes, 1 its pivot (beside your
 									// head), 2 its mount (in short of a wall at once; back out slowly)
+
+	int			loggedW, loggedH;	// (the log: its picture's size as said last...
+	int			loggedEvery;		// ...and how often it's drawn)
 	// the view (the camera pass's): where from, steadied
 	qboolean	viewValid;
 	vec3_t		viewOrigin, viewAxis[3];
@@ -736,6 +739,23 @@ void CG_VRC_Frame( const vrClientState_t *vr ) {
 	}
 	vrc.shown = (qboolean)( how != 0 );
 	trap->ext.VR_SetCamera( how );
+
+	// (for the log: its picture's size, and the engine drawing it less often
+	// while your frames come late - the headset showing one twice)
+	if ( vrc.shown && vr->camPictured && ( vr->camWidth != vrc.loggedW || vr->camHeight != vrc.loggedH ) ) {
+		vrc.loggedW = vr->camWidth;
+		vrc.loggedH = vr->camHeight;
+		CG_VR_Log( "camera: its picture %dx%d (the window's shape)\n", vr->camWidth, vr->camHeight );
+	}
+	if ( vrc.shown && vr->camEvery != vrc.loggedEvery && ( vrc.loggedEvery || vr->camEvery > 1 ) ) {
+		if ( vr->camEvery > 1 ) {
+			CG_VR_Log( "camera: drawn every %s frame - your frames were coming late\n",
+				vr->camEvery == 2 ? "2nd" : vr->camEvery == 3 ? "3rd" : va( "%dth", vr->camEvery ) );
+		} else {
+			CG_VR_Log( "camera: drawn every frame again\n" );
+		}
+		vrc.loggedEvery = vr->camEvery;
+	}
 }
 
 // The hands whose squeeze takes it (the engine's grabs) - and while one holds

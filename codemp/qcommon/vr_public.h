@@ -19,7 +19,7 @@ General Public License version 2, like the rest of OpenJK.
 
 #pragma once
 
-#define VR_ENGINE_TAG			"openjkvr-30"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
+#define VR_ENGINE_TAG			"openjkvr-31"	// -3: ext.VR_G2SetModelHidden, -4: ext.VR_G2SetBoneTransform,
 												// -5: ext.VR_SetUserPose, ext.VR_Haptic,
 												// -6: ext.VR_SetGrabZones, vrClientState_t.grabbing,
 												// -7: vrUserPose_t.avatar, ext.VR_SetAvatar (game),
@@ -88,6 +88,9 @@ General Public License version 2, like the rest of OpenJK.
 												// -30: ext.VR_SetCamera, vrClientState_t.camPass,
 												//     camAspect, camPictured, camTex (the stream
 												//     camera: cg_vrcam.c)
+												// -31: vrClientState_t.camEvery, camWidth,
+												//     camHeight (the stream camera drawn less
+												//     often while frames come late)
 
 // ext.VR_SetCamera( how ): the stream camera (cg_vrcam.c) - said every frame;
 // unsaid a moment (or 0), there's none: the desktop window shows the left
@@ -533,6 +536,11 @@ typedef struct vrClientState_s {
 	float		camAspect;
 	qboolean	camPictured;
 	float		camTex[4];
+	// ...drawn every camEvery'th frame (1: every one - more while your
+	// frames come late: the headset showing one twice), its picture
+	// camWidth x camHeight pixels (the last drawn)
+	int			camEvery;
+	int			camWidth, camHeight;
 } vrClientState_t;
 
 // ext.VR_SetSaberTriggers: a trigger held this long (ms) is a slide, not a tap

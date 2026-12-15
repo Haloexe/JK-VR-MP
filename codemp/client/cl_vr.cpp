@@ -725,6 +725,11 @@ typedef struct vrState_s {
 	qboolean				camFailed;		// ...or it couldn't be (not tried again till the targets are made afresh)
 	qboolean				camDrawn;		// a picture of it drawn there (since it was made)...
 	int						camX, camY, camW, camH;	// ...in this strip (eye-buffer pixels, origin top-left)
+	int						camEvery;		// drawn every this many frames (VR_FramePace)...
+	int						camSince;		// ...frames since it was
+	int						camLateTime;	// cls.realtime a frame last came late (0: not lately)...
+	int						camCalmTime;	// ...or its drawing last changed
+	XrTime					lastDisplayTime;	// the last frame's moment in the headset (xrWaitFrame's)
 } vrState_t;
 
 static vrState_t		vr;
@@ -5052,6 +5057,41 @@ static void VR_UpdateTracking( void ) {
 
 // topOfFrame: called by VR_BeginFrame at the top of CL_Frame, not from
 // VR_UpdateScreen (which may run nested inside a module).
+// The stream camera drawn as often as your headset's frames allow. Its
+// picture is the frame drawn once more: on a heavy map that can be more than
+// a frame has time for, and frames come late (the headset showing one
+// twice, xrWaitFrame's moments two apart) - so while they do, it's drawn
+// every 2nd, 3rd, 4th frame (its picture between kept), and more often again
+// once they've come on time a while.
+#define VR_CAM_EVERY_MAX	4		// drawn at least every this many frames
+#define VR_CAM_LATE_AGAIN	1000	// ms: a second late frame within this, and it's drawn less often...
+#define VR_CAM_CALM			3000	// ...on time this long, more often again
+static int VR_CameraHow( void );
+static void VR_FramePace( void ) {
+	const XrTime t = vr.frameState.predictedDisplayTime, period = vr.frameState.predictedDisplayPeriod;
+	const qboolean late = (qboolean)( vr.lastDisplayTime && period > 0 && t - vr.lastDisplayTime > period + period / 2 );
+
+	vr.lastDisplayTime = t;
+	if ( !( VR_CameraHow() & VR_CAM_SHOW ) ) {
+		vr.camEvery = 1;	// (none: it starts again every frame)
+		vr.camLateTime = 0;
+		return;
+	}
+	if ( vr.camEvery < 1 ) {
+		vr.camEvery = 1;
+	}
+	if ( late ) {
+		if ( vr.camLateTime && cls.realtime - vr.camLateTime < VR_CAM_LATE_AGAIN && vr.camEvery < VR_CAM_EVERY_MAX ) {
+			vr.camEvery++;
+			vr.camCalmTime = cls.realtime;
+		}
+		vr.camLateTime = cls.realtime;
+	} else if ( vr.camEvery > 1 && cls.realtime - Q_max( vr.camLateTime, vr.camCalmTime ) > VR_CAM_CALM ) {
+		vr.camEvery--;
+		vr.camCalmTime = cls.realtime;
+	}
+}
+
 static void VR_StartFrame( qboolean topOfFrame ) {
 	if ( vr.frameBegun ) {
 		if ( topOfFrame ) {
@@ -5079,6 +5119,7 @@ static void VR_StartFrame( qboolean topOfFrame ) {
 		}
 		vr.frameWaited = qtrue;
 		vr.paced = qtrue;
+		VR_FramePace();
 	}
 
 	XrFrameBeginInfo fbi;
@@ -5683,6 +5724,9 @@ static void VR_CameraState( void ) {
 		vrClient.camTex[3] = (float)( bottom + vr.camH ) / (float)vr.height;
 	}
 	vrRender.camTexture = vrClient.camPictured ? vr.camTarget.color : 0;
+	vrClient.camEvery = Q_max( 1, vr.camEvery );
+	vrClient.camWidth = vrClient.camPictured ? vr.camW : 0;
+	vrClient.camHeight = vrClient.camPictured ? vr.camH : 0;
 }
 
 // The strip of an eye-sized picture the view goes in: the window's shape, as
@@ -6301,9 +6345,12 @@ qboolean VR_UpdateScreen( void ) {
 
 	if ( cam & VR_CAM_SHOW ) {
 		// the stream camera: its view drawn afresh (unless it's said to wait
-		// a frame), and in the window
-		if ( cam & VR_CAM_DRAW ) {
+		// a frame, or frames are coming late and it's not this one's turn:
+		// VR_FramePace), and in the window
+		vr.camSince++;
+		if ( ( cam & VR_CAM_DRAW ) && ( vr.camSince >= vr.camEvery || !vr.camDrawn ) ) {
 			VR_DrawCamera();
+			vr.camSince = 0;
 		}
 		VR_MirrorCamera();
 	}

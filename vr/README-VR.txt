@@ -2200,7 +2200,12 @@ MOVEMENT, VR VIEW AND VR FORCE, above.)
   cg_vrBodyCamDist 1.5   ...how far out (metres)
   cg_vrBodyCamFov 85     ...its field of view (degrees)
   cg_vrCamSmooth 0.5     how much the camera's steadied (0 not at all - 1)
-  cg_vrCamRate 1         2 = its view drawn every other frame (lighter)
+  cg_vrCamRate 1         2 = its view drawn every other frame (lighter).
+                         Drawing it is the frame drawn once more: on a
+                         heavy map, if that makes your headset's frames
+                         come late, it's drawn every 2nd, 3rd or 4th
+                         frame till they come on time again (the VR log
+                         says when)
   vr_handAim 1           0 = guns aim with your head too
   vr_turnMode 0          0 = snap turn, 1 = smooth turn
   vr_turnAngle 45        snap turn angle
