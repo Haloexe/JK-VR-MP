@@ -35,6 +35,32 @@ lightsaber you really swing. Built on [OpenJK](https://github.com/JACoders/OpenJ
   where your hand points it. Your body sits there as the game sits its
   rider, its arms on your hands, and players without VR see your saber arm
   where it is too, on servers running this build.
+- **Stream cameras:** to record or stream, the game's window on your PC can
+  show a camera instead of what you see, while your headset shows what it
+  always does. A handheld camera, as in VRChat: take hold of it, put it
+  where you like and let go - it stays there, or comes with you, and can
+  turn to keep you in its picture, its screen showing what it sees. Or a
+  body cam that rides with you for the action: over your shoulder, behind
+  you, on your chest or out in front looking back at you, steadied so it
+  doesn't shake with your head, swinging round after you as you turn and
+  kept out of walls. Both see you as others do - your whole character, with
+  none of what's only for your eyes - and you'll find them on the wheel's
+  Camera ring. Capture the game's window to record it (OBS: Window Capture).
+  On a heavy map it's drawn less often while your headset's frames come
+  late, so it doesn't hold them up.
+- **Realistic sabers, if a server wants them:** its owner can make blades
+  solid to each other, always (the Roleplay menu's Server page, "Saber
+  physics: Realistic", or `realisticsabers on`; off as it comes). Then no
+  blow breaks a guard, however heavy and fast; your blade never slips past
+  another but rests on it, with a hard knock in your hand where it would
+  have slipped; and other VR players' blades rest on yours as you see them.
+  A blow is blocked if the blades met as either player saw them, so a cut
+  between two VR players waits for the other's moves of that moment (a
+  quarter of a second at most).
+- **Arms that twist about far less:** your character's elbows and forearms
+  are now worked out from the way your hand really lies round the
+  controller (`cg_vrHandYaw`, 25 degrees), so they don't twist round and
+  swing about the way they did to make up for it.
 
 ## New since 0.1.7
 
@@ -175,8 +201,10 @@ lightsaber you really swing. Built on [OpenJK](https://github.com/JACoders/OpenJ
   actually swing it, harder the faster you swing, and deflects blaster bolts
   where it meets them - its angle aims them, and Saber Defense 3 bends them
   back onto the shooter. Blades are solid: yours rests on another blade and
-  slides along it instead of passing through. Saber styles become the blade's
-  weight (light, medium, heavy), and a heavy blade lags behind a fast swing.
+  slides along it instead of passing through, and a server can make them
+  wholly solid, so that no blow breaks a guard (realistic sabers). Saber
+  styles become the blade's weight (light, medium, heavy), and a heavy blade
+  lags behind a fast swing.
   Hold a saber in either hand, anywhere along the hilt (slide your hand along
   it), the usual way or reversed; pass it from hand to hand or grip it with
   both. Let go of it mid-swing to throw it - it boomerangs back to your hand,
@@ -273,6 +301,12 @@ lightsaber you really swing. Built on [OpenJK](https://github.com/JACoders/OpenJ
   leave the barrel, so you can shoot round a corner.
 - **An AT-ST's cockpit:** drive an AT-ST from inside its head, with a yoke you
   hold in both hands, its guns aiming where you look and its screens live.
+- **Swoops and tauntauns from the seat:** steer a swoop by its bars and a
+  tauntaun by its reins while you look around, and fight from the seat with
+  your saber or your gun in your other hand.
+- **Stream cameras:** a handheld camera you place, as in VRChat, or a body
+  cam that rides with you, shown in the game's window on your PC for
+  recording or streaming while your headset shows your own view.
 - **Dedicated server** for Windows and Linux, so you can run your own.
 - **Plays on a monitor too:** without a headset you get a borderless window,
   every resolution your monitor has (widescreen and ultrawide included) or a
