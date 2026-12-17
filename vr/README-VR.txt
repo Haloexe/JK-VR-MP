@@ -474,7 +474,11 @@ blade points along your fist the way you would hold a real hilt, so it
 follows every turn of your wrist; in your left fist it sits as it does in
 your right, mirrored. Its trigger lights it and puts it out
 (where blades are real: a tap - held, your hand slides along the hilt, see
-HILT SLIDE); the other trigger is the alternate attack.
+HILT SLIDE); the other trigger is the alternate attack. (Some custom models
+hang a hand's saber on the hand itself, not on the bone the game moves a
+saber with: there the saber is hung on that bone instead, so it still sits
+in your fist and slides along - the VR log notes it as "the left hand's tag
+doesn't hang on its tag bone".)
 Through flips, force jumps, cartwheels and rolls your body stays upright
 (in an in-air pose, or a crouch for a roll) with the saber in your hands,
 so you can keep fighting mid-air. In a roll your view goes down with your

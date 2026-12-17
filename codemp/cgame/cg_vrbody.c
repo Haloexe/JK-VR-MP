@@ -216,6 +216,8 @@ typedef struct vrbState_s {
 	float		curlLog[2][3];			// (the log: how far each finger closed, degrees...
 	float		curlOff[2];				// ...and how far the hand was from the hilt's axis; -1: not holding one)
 	qboolean	tagMoves[2];			// the held-item tag hangs on the tag bone: a saber can be moved in the hand (CG_VRB_PlaceSaber)
+	qboolean	tagBone[2];				// ...it doesn't, but the tag bone moves: a saber in that hand is hung on the bone itself
+	int			tagBoneBolt[2];			// ...(its bolt), to be moved there all the same (CG_VRB_BoltHands, CG_VRB_SaberTag)
 	int			curlGeoTime[2];			// (...next time to log the hand round the hilt in full)
 
 	// per arm
@@ -1117,6 +1119,26 @@ moves along is its child. (In Jedi Academy's skeleton the fingers are the
 forearm's children, so they all get turned with it.)
 =================
 */
+static qboolean VRB_HandFrame( const vec3_t wrist, const vec3_t thumb, const vec3_t index, const vec3_t little,
+	vec3_t ax[3], float *length );
+
+// Whether hand h has the bones a fist's frame is worked out from (the hand,
+// the thumb, the index and little fingers' knuckles: VRB_HandFrame) - where a
+// saber can be put (CG_VRB_PlaceSaber) - as the model stands now.
+static qboolean CG_VRB_ProbeFist( void *g2, int h ) {
+	vec3_t p[4], ax[3];
+	float length;
+	int k;
+
+	for ( k = 0; k < 4; k++ ) {
+		static const int which[4] = { VRB_HAND, VRB_THUMB, VRB_INDEX, VRB_LITTLE };
+		if ( !CG_VRB_ModelSpaceBone( g2, trap->G2API_AddBolt( g2, 0, vrbArmBones[h][which[k]] ), p[k] ) ) {
+			return qfalse;
+		}
+	}
+	return VRB_HandFrame( p[0], p[1], p[2], p[3], ax, &length );
+}
+
 static void CG_VRB_ProbeHands( centity_t *cent ) {
 	const clientInfo_t *ci = &cgs.clientinfo[cent->currentState.number];
 	void *g2 = cent->ghoul2;
@@ -1142,7 +1164,8 @@ static void CG_VRB_ProbeHands( centity_t *cent ) {
 
 	for ( h = 0; h < 2; h++ ) {
 		vrb.wristOk[h] = qfalse;
-		vrb.tagMoves[h] = qfalse;
+		vrb.tagMoves[h] = vrb.tagBone[h] = qfalse;
+		vrb.tagBoneBolt[h] = -1;
 		memset( vrb.handBoneTurn[h], 0, sizeof( vrb.handBoneTurn[h] ) );
 		if ( !trap->ext.VR_G2SetBoneTransform ) {
 			continue;
@@ -1223,6 +1246,27 @@ static void CG_VRB_ProbeHands( centity_t *cent ) {
 				trap->ext.VR_G2SetBoneTransform( g2, 0, vrbHandBones[h][1], NULL );
 			}
 		}
+		// ...it doesn't (a model whose hand's tag hangs on the hand itself,
+		// say: the game hangs the saber there all the same): a saber in that
+		// hand is hung on the tag bone itself instead (CG_VRB_BoltHands), so
+		// it can still be moved where the fist holds it - and slid along.
+		// (Not a hand without a fist to put it in: it stays on the tag.)
+		vrb.tagBone[h] = qfalse;
+		vrb.tagBoneBolt[h] = -1;
+		if ( vrb.wristOk[h] && !vrb.tagMoves[h] && bolt[1] >= 0 && CG_VRB_ProbeFist( g2, h ) ) {
+			vec3_t t0, t1;
+			if ( CG_VRB_ModelSpaceBone( g2, bolt[1], t0 ) && trap->ext.VR_G2SetBoneTransform( g2, 0, vrbHandBones[h][1], &test ) ) {
+				if ( CG_VRB_ModelSpaceBone( g2, bolt[1], t1 ) && Distance( t0, t1 ) > 4.0f ) {
+					vrb.tagBone[h] = qtrue;
+					vrb.tagBoneBolt[h] = bolt[1];
+				}
+				trap->ext.VR_G2SetBoneTransform( g2, 0, vrbHandBones[h][1], NULL );
+			}
+			if ( !vrbRemote ) {
+				CG_VRB_Log( "model: the %s hand's tag doesn't hang on its tag bone - %s\n", h == VR_HAND_RIGHT ? "right" : "left", vrb.tagBone[h] ?
+					"a saber in that hand hangs on the bone itself" : "nor can a saber be hung on that (it stays where the tag holds it)" );
+			}
+		}
 
 		if ( vrb.wristOk[h] && cg_vrBodyDebug.integer ) {
 			// does the held-item tag go along? (it should: it is part of the hand)
@@ -1238,6 +1282,14 @@ static void CG_VRB_ProbeHands( centity_t *cent ) {
 				h == VR_HAND_RIGHT ? "right" : "left", turned, follows ? "goes along" : S_COLOR_YELLOW "STAYS (guns may sit off the hand)" );
 		}
 	}
+}
+
+// What a saber held in hand h hangs on (by its name, for CG_VRB_Bone): the
+// hand's tag - or, that tag not hanging on the tag bone, the tag bone itself
+// (CG_VRB_ProbeHands, CG_VRB_BoltHands). How the game would hang it there is
+// still its tag's.
+static const char *CG_VRB_SaberTag( int h ) {
+	return vrb.tagBone[h] ? vrbHandBones[h][1] : vrbArmBones[h][VRB_TAG];
 }
 
 // Turns the hand (and the bones that make it up) by world rotation D about
@@ -1540,10 +1592,11 @@ static qboolean CG_VRB_MirroredFace( centity_t *cent, const vrbGrip_t *grip, con
 The saber held in hand h (grip) where the hilt runs through the fist (after
 the arm and wrist are posed for it: H, the wrist turn; ctrl, its
 controller's axes): its tag bone moved to carry it there from where the
-model's tag would - its blade out of the thumb's side of the fist (sign 1)
-or the little finger's (-1, reversed), the fist the way along the hilt from
-where its own tag holds it that hilt says. Gives that line (o, dir: toward
-the thumb).
+model's tag would (a hand whose tag doesn't hang on its tag bone: the saber
+hung on that bone itself, CG_VRB_SaberTag) - its blade out of the thumb's
+side of the fist (sign 1) or the little finger's (-1, reversed), the fist
+the way along the hilt from where its own tag holds it that hilt says.
+Gives that line (o, dir: toward the thumb).
 
 Turned about itself: its face (its blade bolt's +X, a line square to the
 blade that turns with the hilt) the way it lay as it was passed into this
@@ -1559,7 +1612,7 @@ left tag hangs a saber turned otherwise). How it ends up is noted
 static qboolean CG_VRB_PlaceSaber( centity_t *cent, int h, const mdxaBone_t *H, const vrbGrip_t *grip, vec3_t ctrl[3],
 	qboolean commit, vec3_t o, vec3_t dir ) {
 	const int s = grip->saber;
-	vrbBone_t w, t, i, l, tag;
+	vrbBone_t w, t, i, l, tag, hang;
 	mdxaBone_t m, E;
 	vec3_t ax[3], blade, want, at, faceNow, faceWant;
 	vrbMat_t R;
@@ -1569,7 +1622,7 @@ static qboolean CG_VRB_PlaceSaber( centity_t *cent, int h, const mdxaBone_t *H, 
 
 	if ( !CG_VRB_Bone( cent, vrbArmBones[h][VRB_HAND], 1, &w ) || !CG_VRB_Bone( cent, vrbArmBones[h][VRB_THUMB], 1, &t ) ||
 		!CG_VRB_Bone( cent, vrbArmBones[h][VRB_INDEX], 1, &i ) || !CG_VRB_Bone( cent, vrbArmBones[h][VRB_LITTLE], 1, &l ) ||
-		!CG_VRB_Bone( cent, vrbArmBones[h][VRB_TAG], 1, &tag ) ||
+		!CG_VRB_Bone( cent, CG_VRB_SaberTag( h ), 1, &tag ) ||
 		!VRB_HandFrame( w.origin, t.origin, i.origin, l.origin, ax, &length ) ||
 		!trap->G2API_GetBoltMatrix( cent->ghoul2, grip->saberModel, 0, &m, cent->turAngles, cent->lerpOrigin, cg.time,
 			cgs.gameModels, cent->modelScale ) ) {
@@ -1601,15 +1654,47 @@ static qboolean CG_VRB_PlaceSaber( centity_t *cent, int h, const mdxaBone_t *H, 
 		CrossProduct( want, faceWant, to[2] );
 		VRB_FrameMap( from, to, R );
 	} else {
-		VRB_Arc( blade, dir, R );
+		vrbMat_t F;
+		VRB_Identity( F );
 		if ( grip->sign < 0.0f ) {
 			// (about the palm's axis as it lies square to the fist's line)
-			vrbMat_t F;
 			vec3_t palm;
 			VectorMA( ax[2], -DotProduct( ax[2], dir ), dir, palm );
 			VectorNormalize( palm );
 			VRB_AxisAngle( palm, M_PI, F );
+		}
+		VRB_Arc( blade, dir, R );
+		if ( grip->sign < 0.0f ) {
 			VRB_Mul( F, R, R );
+		}
+		if ( vrb.tagBone[h] && haveFace && CG_VRB_Bone( cent, vrbArmBones[h][VRB_TAG], 1, &hang ) ) {
+			// (hung on its tag bone, its hand's tag not on it: turned the same
+			// least way from where that tag would hang it - the way the game
+			// holds it - not from where the bone does, that turn then taken
+			// onto the saber as it hangs on the bone)
+			vec3_t bladeG, faceG, from[3], to[3];
+			vrbMat_t G;
+			VectorClear( bladeG );
+			VectorClear( faceG );
+			for ( k = 0; k < 3; k++ ) {
+				VectorMA( bladeG, DotProduct( blade, tag.axis[k] ), hang.axis[k], bladeG );
+				VectorMA( faceG, DotProduct( faceNow, tag.axis[k] ), hang.axis[k], faceG );
+			}
+			VRB_Arc( bladeG, dir, G );
+			if ( grip->sign < 0.0f ) {
+				VRB_Mul( F, G, G );
+			}
+			VRB_Apply( G, faceG, faceWant );
+			VectorMA( faceWant, -DotProduct( faceWant, want ), want, faceWant );
+			if ( VectorNormalize( faceWant ) > 0.5f ) {
+				VectorCopy( blade, from[0] );
+				VectorCopy( faceNow, from[1] );
+				CrossProduct( blade, faceNow, from[2] );
+				VectorCopy( want, to[0] );
+				VectorCopy( faceWant, to[1] );
+				CrossProduct( want, faceWant, to[2] );
+				VRB_FrameMap( from, to, R );
+			}
 		}
 	}
 	CG_VRB_ModelMove( cent, R, tag.origin, at, &E );
@@ -3541,7 +3626,7 @@ static qboolean CG_VRB_HiltRange( centity_t *cent, int h, const vrbGrip_t *grip,
 	vec3_t emitter, blade, tmp;
 
 	if ( grip->kind != VRB_GRIP_SABER || grip->saber < 0 || grip->saber >= MAX_SABERS ||
-		!CG_VRB_Bone( cent, vrbArmBones[h][VRB_TAG], 1, &tag ) ||
+		!CG_VRB_Bone( cent, CG_VRB_SaberTag( h ), 1, &tag ) ||
 		!trap->G2API_GetBoltMatrix( cent->ghoul2, grip->saberModel, 0, &m, cent->turAngles, cent->lerpOrigin, cg.time,
 			cgs.gameModels, cent->modelScale ) ) {
 		return qfalse;
@@ -3704,7 +3789,7 @@ static qboolean CG_VRB_TwoHandHold( centity_t *cent, const vrClientState_t *vr, 
 		// the hilt as the hand holds it: where its emitters are along it from
 		// where its own tag holds it, and how the blade sits on the hand's tag
 		// (a saber bolted to the other hand sits on its tag the same way)
-		if ( !CG_VRB_Bone( cent, vrbArmBones[main][VRB_TAG], 1, &tag ) ||
+		if ( !CG_VRB_Bone( cent, CG_VRB_SaberTag( main ), 1, &tag ) ||
 			!trap->G2API_GetBoltMatrix( cent->ghoul2, gripM.saberModel, 0, &m, cent->turAngles, cent->lerpOrigin, cg.time,
 				cgs.gameModels, cent->modelScale ) ) {
 			goto off;
@@ -4920,7 +5005,7 @@ again:
 	// CG_VRB_PlaceSaber), not where the model's own tag would put it.
 	// (Not a saber bolted to the wrist - claws and the like: that's where it goes.)
 	inFist = (qboolean)( anatomy && ( grip->kind == VRB_GRIP_HILT || ( grip->kind == VRB_GRIP_SABER &&
-		vrb.tagMoves[h] && vrb.probeG2 == cent->ghoul2 && trap->ext.VR_G2SetBoneTransform &&
+		( vrb.tagMoves[h] || vrb.tagBone[h] ) && vrb.probeG2 == cent->ghoul2 && trap->ext.VR_G2SetBoneTransform &&
 		grip->saberModel >= 1 && grip->saberModel <= MAX_SABERS &&
 		!( cgs.clientinfo[cent->currentState.number].saber[grip->saberModel - 1].saberFlags & SFL_BOLT_TO_WRIST ) ) ) );
 
@@ -5056,7 +5141,7 @@ again:
 			// (another player's hand without a fist frame: the way their hilt
 			// lay in it isn't known here - their hand just rests on it; your
 			// gun's barrel too: no saber's tag to go by)
-			if ( inFist || ( !vrbRemote && !grip->gun && CG_VRB_Bone( cent, vrbArmBones[h][VRB_TAG], 1, &own ) ) ) {
+			if ( inFist || ( !vrbRemote && !grip->gun && CG_VRB_Bone( cent, CG_VRB_SaberTag( h ), 1, &own ) ) ) {
 				if ( inFist ) {
 					VectorCopy( holdDir, bladeNow );
 				} else {
@@ -5320,7 +5405,7 @@ again:
 			mdxaBone_t m;
 			vec3_t emitter, blade;
 			// (a model-0 bone first: that rebuilds the skeleton the saber hangs on)
-			if ( CG_VRB_Bone( cent, vrbArmBones[h][VRB_TAG], 1, &tag ) &&
+			if ( CG_VRB_Bone( cent, CG_VRB_SaberTag( h ), 1, &tag ) &&
 				trap->G2API_GetBoltMatrix( cent->ghoul2, grip->saberModel, 0, &m, cent->turAngles,
 					cent->lerpOrigin, cg.time, cgs.gameModels, cent->modelScale ) ) {
 				BG_GiveMeVectorFromMatrix( &m, ORIGIN, emitter );
@@ -5619,6 +5704,12 @@ static void CG_VRB_BoltHands( centity_t *cent ) {
 			h = CG_VRB_SaberHand( s );
 			if ( h < 0 ) {
 				h = ( s == 0 ) ? VR_HAND_RIGHT : VR_HAND_LEFT;	// (no hand on it: where the game puts it)
+			} else if ( vrb.tagBone[h] && vrb.tagBoneBolt[h] >= 0 && vrb.probeG2 == cent->ghoul2 &&
+				!( ci->saber[s].saberFlags & SFL_BOLT_TO_WRIST ) ) {
+				// (that hand's tag doesn't hang on its tag bone: on the bone
+				// itself, to be moved into the fist - CG_VRB_PlaceSaber)
+				trap->G2API_SetBoltInfo( cent->ghoul2, s + 1, vrb.tagBoneBolt[h] );
+				continue;
 			}
 			trap->G2API_SetBoltInfo( cent->ghoul2, s + 1, ( ( h == VR_HAND_RIGHT ) ? 0 : 1 ) +
 				( ( ci->saber[s].saberFlags & SFL_BOLT_TO_WRIST ) ? 3 : 0 ) );
@@ -7388,7 +7479,7 @@ static void CG_VRB_LogHands( centity_t *cent ) {
 		vrb.logTorso = -1;
 		return;
 	}
-	if ( !CG_VRB_Bone( cent, vrbArmBones[main][VRB_TAG], 1, &tag ) ||
+	if ( !CG_VRB_Bone( cent, CG_VRB_SaberTag( main ), 1, &tag ) ||
 		!trap->G2API_GetBoltMatrix( cent->ghoul2, grip.saberModel, 0, &bm, cent->turAngles, cent->lerpOrigin, cg.time,
 			cgs.gameModels, cent->modelScale ) ) {
 		return;
@@ -7428,8 +7519,10 @@ static void CG_VRB_LogHands( centity_t *cent ) {
 			"left %+.0f %+.0f %+.0f (%.1f off) | saber moved into the fist: right %s, left %s\n",
 			vrb.curlLog[VR_HAND_RIGHT][0], vrb.curlLog[VR_HAND_RIGHT][1], vrb.curlLog[VR_HAND_RIGHT][2], vrb.curlOff[VR_HAND_RIGHT],
 			vrb.curlLog[VR_HAND_LEFT][0], vrb.curlLog[VR_HAND_LEFT][1], vrb.curlLog[VR_HAND_LEFT][2], vrb.curlOff[VR_HAND_LEFT],
-			vrb.tagMoves[VR_HAND_RIGHT] ? "yes" : "no (its tag doesn't hang on the tag bone)",
-			vrb.tagMoves[VR_HAND_LEFT] ? "yes" : "no (its tag doesn't hang on the tag bone)" );
+			vrb.tagMoves[VR_HAND_RIGHT] ? "yes" : vrb.tagBone[VR_HAND_RIGHT] ? "yes (hung on its tag bone)" :
+				"no (its tag doesn't hang on the tag bone)",
+			vrb.tagMoves[VR_HAND_LEFT] ? "yes" : vrb.tagBone[VR_HAND_LEFT] ? "yes (hung on its tag bone)" :
+				"no (its tag doesn't hang on the tag bone)" );
 		vrb.logTorso = ps->torsoAnim;
 		vrb.logTip = index;
 		vrb.logPrinted = cg.time;
