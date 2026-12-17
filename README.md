@@ -18,6 +18,15 @@ lightsaber you really swing. Built on [OpenJK](https://github.com/JACoders/OpenJ
 >
 > It comes with no warranty of any kind (see the [licence](#licence)).
 
+## New since 0.1.9
+
+- **Second sabers on some custom models:** on a player model whose hand
+  holds its saber on the hand itself, not on the bone the game hangs held
+  things on, your saber in that hand - a second saber in your left - stayed
+  where the model put it, a little off your fist, and sliding your hand
+  along its hilt did nothing you could see. It now sits in your fist and
+  slides like the other one.
+
 ## New since 0.1.8
 
 - **Ride a swoop from its seat:** get on a swoop and you sit on it, where its
